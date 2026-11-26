@@ -1,0 +1,11 @@
+---
+description: Keep changes scoped to one task at a time
+alwaysApply: true
+---
+
+- Do only the task in the current prompt. Do not start the next task or "prepare" for it.
+- Read the repo structure first and adapt paths to what actually exists; never assume.
+- Small steps. After each step run the relevant tests and commit with a clear message.
+- Everything not real is labelled "Simulator" or "Demo data" in code, UI and docs.
+- Free tier only, no credit card, synthetic data only.
+- At the end: update docs/PROGRESS.md, print a verification checklist, then STOP.

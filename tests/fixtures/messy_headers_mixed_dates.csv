@@ -1,0 +1,4 @@
+reference_no,invoice_no,supplier_name,carrier,origin_port,destination_port,departure_date,arrival_date,gross_weight,currency,total_amount
+SHP-1001,INV-1001,Aruna Exports,Oceanic Freight,Mundra,Rotterdam,12/03/2025,2025-03-25,12500,INR,450000.00
+SHP-1002,INV-1002,Global Logix,Maersk,Nhava Sheva,Dubai,2025-03-10,18/03/2025,8200,USD,12000.00
+SHP-1003,INV-1003,Orient Textiles,Hapag-Lloyd,Chennai,Singapore,05/04/2025,2025-04-12,5400,EUR,9500.50

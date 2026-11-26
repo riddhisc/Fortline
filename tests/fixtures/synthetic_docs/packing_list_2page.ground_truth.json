@@ -1,0 +1,11 @@
+{
+  "document_type": "packing_list",
+  "intended_fields": {
+    "Shipment Ref": "SHP-SYN-1001",
+    "Packages": "40",
+    "Gross Weight KG": "820.5",
+    "Net Weight KG": "780.0"
+  },
+  "source_text": "PACKING LIST\nShipment Ref: SHP-SYN-1001\nPackages: 40\nGross Weight KG: 820.5\nNet Weight KG: 780.0\nSynthetic fixture only; no real shipping data.",
+  "page_count": 2
+}

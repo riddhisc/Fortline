@@ -1,0 +1,22 @@
+{
+  "carrier_events": [
+    {
+      "tracking_ref": "TRK-9001",
+      "carrier": "Oceanic Freight",
+      "status": "in_transit",
+      "location": "Mundra Port",
+      "occurred_at": "2025-03-15T08:30:00Z"
+    },
+    {
+      "tracking_ref": "TRK-9001",
+      "carrier": "Oceanic Freight",
+      "status": "delayed",
+      "location": "Arabian Sea",
+      "occurred_at": "2025-03-18T14:00:00Z",
+      "delay_reason": "Monsoon weather hold"
+    }
+  ],
+  "malformed_event": {
+    "carrier": "Unknown Carrier"
+  }
+}

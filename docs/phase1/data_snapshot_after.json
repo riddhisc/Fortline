@@ -1,0 +1,31 @@
+{
+  "database": "nexus.db",
+  "tables": {
+    "alembic_version": 1,
+    "audit_log": 5,
+    "exceptions": 66,
+    "import_batches": 0,
+    "ingest_errors": 0,
+    "investigation_claims": 5,
+    "investigation_steps": 3,
+    "investigations": 1,
+    "invoice_lines": 201,
+    "invoices": 201,
+    "mapping_profiles": 0,
+    "packing_list_lines": 195,
+    "packing_lists": 195,
+    "proposed_actions": 0,
+    "rule_configs": 0,
+    "rule_settings": 6,
+    "shipment_events": 0,
+    "shipment_items": 0,
+    "shipments": 201,
+    "source_files": 0,
+    "suppliers": 9,
+    "sync_runs": 23,
+    "tracking_events": 217,
+    "users": 1
+  },
+  "shipments": 201,
+  "shipment_checksum_sha256": "7ff49b49aa2bb5d6a4bdcb869cdca328debed3bd613d6958c000c727c1e03335"
+}

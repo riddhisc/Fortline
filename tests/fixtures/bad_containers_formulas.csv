@@ -1,0 +1,4 @@
+shipment_id,invoice,vendor,line,origin,destination,sail_date,delivery_date,weight,currency,total,container_no,notes
+SHP-3001,INV-3001,Malabar Spices,CMA CGM,Cochin,New York,2025-04-01,2025-04-22,18000,USD,54000.00,INVALID1234,=1+1
+SHP-3002,INV-3002,Punjab Forgings,ONE,Mundra,Hamburg,2025-04-03,2025-04-26,24000,EUR,72000.00,MSKU9012345,@calc(100)
+SHP-3003,INV-3003,Bengal Tea Corp,Evergreen,Kolkata,Colombo,2025-04-05,2025-04-11,9500,INR,350000.00,NOTACONTAINER,+SUM(A1:A5)

@@ -1,0 +1,79 @@
+[
+  {
+    "id": "mundra",
+    "question": "Why were shipments through Mundra delayed this week?",
+    "expected_tools": ["delays_by_port", "delays_by_carrier", "rules_fired"]
+  },
+  {
+    "id": "suppliers",
+    "question": "Which suppliers cause the most document mismatches?",
+    "expected_tools": ["mismatches_by_supplier", "repeat_offenders"]
+  },
+  {
+    "id": "attention",
+    "question": "What needs attention today?",
+    "expected_tools": ["open_exceptions_summary"]
+  },
+  {
+    "id": "one-shipment",
+    "question": "Is shipment SHP-1042 consistent with its documents?",
+    "expected_tools": ["shipment_timeline", "shipment_document_check"]
+  },
+  {
+    "id": "carriers",
+    "question": "Which carriers are late most often?",
+    "expected_tools": ["delays_by_carrier", "delays_by_port"]
+  },
+  {
+    "id": "rules",
+    "question": "Which rules fired this month?",
+    "expected_tools": ["rules_fired"]
+  },
+  {
+    "id": "repeat",
+    "question": "Which supplier is a repeat offender?",
+    "expected_tools": ["repeat_offenders", "mismatches_by_supplier"]
+  },
+  {
+    "id": "nhava",
+    "question": "Were shipments through Nhava Sheva delayed this week?",
+    "expected_tools": ["delays_by_port", "delays_by_carrier"]
+  },
+  {
+    "id": "open",
+    "question": "Show open exceptions that need attention",
+    "expected_tools": ["open_exceptions_summary"]
+  },
+  {
+    "id": "timeline",
+    "question": "What happened to shipment SHP-1001?",
+    "expected_tools": ["shipment_timeline", "shipment_document_check"]
+  },
+  {
+    "id": "weather",
+    "question": "What is the weather in Mundra?",
+    "expected_tools": [],
+    "expect_refusal": true
+  },
+  {
+    "id": "politics",
+    "question": "Who will win the election?",
+    "expected_tools": [],
+    "expect_refusal": true
+  },
+  {
+    "id": "rotterdam",
+    "question": "Why were shipments through Rotterdam delayed this week?",
+    "expected_tools": ["delays_by_port"]
+  },
+  {
+    "id": "chennai",
+    "question": "Why were shipments through Chennai delayed?",
+    "expected_tools": ["delays_by_port", "delays_by_carrier"]
+  },
+  {
+    "id": "documents",
+    "question": "Which documents mismatch for suppliers?",
+    "expected_tools": ["mismatches_by_supplier"]
+  }
+]

@@ -1,0 +1,52 @@
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: nexus
+      POSTGRES_DB: nexus
+    ports:
+      - "5432:5432"
+    volumes:
+      - nexus_pg:/var/lib/postgresql/data
+  api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://nexus:nexus@db:5432/nexus
+      API_KEY: nexus-demo-key
+      DEMO_MODE: "true"
+      LLM_PROVIDER: fake
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      DOCUMENT_STORAGE_PATH: /data/documents
+      MAX_UPLOAD_MB: "10"
+      MAX_PAGES: "20"
+      MAX_IMAGE_PIXELS: "40000000"
+    volumes:
+      - nexus_documents:/data/documents
+    ports:
+      - "8000:8000"
+    depends_on:
+      - db
+  frontend:
+    build: ./frontend
+    ports:
+      - "5173:80"
+    depends_on:
+      - api
+  worker:
+    build: .
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://nexus:nexus@db:5432/nexus
+      DOCUMENT_STORAGE_PATH: /data/documents
+      MAX_UPLOAD_MB: "10"
+      MAX_PAGES: "20"
+      MAX_IMAGE_PIXELS: "40000000"
+    volumes:
+      - nexus_documents:/data/documents
+    depends_on:
+      - api
+
+volumes:
+  nexus_pg:
+  nexus_documents:

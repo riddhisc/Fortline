@@ -1,0 +1,272 @@
+export class ApiError extends Error {}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  const loginIfNeeded = async () => {
+    if (path === "/auth/login" || path === "/auth/refresh") return;
+    const login = await fetch("/api/v1/auth/login", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "admin@nexus.local", password: "nexus-admin" }),
+    });
+    if (login.ok) localStorage.setItem("nexus.access_token", (await login.json()).access_token);
+  };
+  if (!localStorage.getItem("nexus.access_token")) await loginIfNeeded();
+
+  const send = () => {
+    const headers = new Headers(init.headers);
+    const accessToken = localStorage.getItem("nexus.access_token");
+    if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
+    headers.set("X-Actor", "authenticated-user");
+    if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
+    return fetch(`/api/v1${path}`, { ...init, headers });
+  };
+
+  let response = await send();
+  if (response.status === 401 && path !== "/auth/login" && path !== "/auth/refresh") {
+    localStorage.removeItem("nexus.access_token");
+    await loginIfNeeded();
+    response = await send();
+  }
+  const text = await response.text();
+  const data = text ? JSON.parse(text) : null;
+  if (!response.ok) {
+    throw new ApiError(data?.error?.message || `Request failed (${response.status})`);
+  }
+  return data as T;
+}
+
+export const api = {
+  health: async () => {
+    const response = await fetch("/health");
+    if (!response.ok) throw new ApiError(`Health check failed (${response.status})`);
+    return response.json() as Promise<{ status: string }>;
+  },
+  seed: () => request<{ shipments: number; seeded: boolean }>("/demo/seed", { method: "POST" }),
+  scan: () => request<{ created: number; open_findings: number }>("/exceptions/scan", { method: "POST" }),
+  dashboard: () => request<DashboardSummary>("/dashboard/summary"),
+  exceptions: (query = "") => request<ExceptionRow[]>(`/exceptions${query}`),
+  exceptionEvents: (id: string) => request<ExceptionEvent[]>(`/exceptions/${id}/events`),
+  updateException: (id: string, body: { version: number; status?: string; assigned_to?: string; resolution_note?: string }) =>
+    request<ExceptionRow>(`/exceptions/${id}`, { method: "PATCH", body: JSON.stringify(body) }),
+  commentException: (id: string, body: string) =>
+    request<ExceptionEvent>(`/exceptions/${id}/comments`, { method: "POST", body: JSON.stringify({ body }) }),
+  exceptionStats: () => request<{ by_status: Record<string, number>; total: number }>("/exceptions/stats"),
+  ruleConfigs: () => request<RuleConfig[]>("/config/rules"),
+  saveRuleConfigs: (rules: RuleConfig[]) => request<RuleConfig[]>("/config/rules", { method: "PUT", body: JSON.stringify({ rules }) }),
+  investigate: (question: string) =>
+    request<Investigation>("/investigate", { method: "POST", body: JSON.stringify({ question }) }),
+  investigation: (id: string) => request<Investigation>(`/investigations/${id}`),
+  proposeInvestigation: (id: string) =>
+    request<Action>(`/investigations/${id}/propose-action`, { method: "POST" }),
+  proposeException: (id: string) =>
+    request<Action>(`/exceptions/${id}/propose-action`, { method: "POST" }),
+  actions: () => request<Action[]>("/actions"),
+  approve: (id: string, body: { draft_subject: string; draft_body: string; idempotency_key: string }) =>
+    request<Action>(`/actions/${id}/approve`, { method: "POST", body: JSON.stringify(body) }),
+  reject: (id: string, reason: string) =>
+    request<Action>(`/actions/${id}/reject`, { method: "POST", body: JSON.stringify({ reason }) }),
+  audit: () => request<AuditRow[]>("/audit"),
+  settings: () => request<RuleSetting[]>("/rule-settings"),
+  saveSettings: (settings: Record<string, string>) =>
+    request<RuleSetting[]>("/rule-settings", { method: "PUT", body: JSON.stringify({ settings }) }),
+  impactPreview: (settings: Record<string, string>) =>
+    request<ImpactPreview>("/rule-settings/impact", { method: "POST", body: JSON.stringify({ settings }) }),
+  healthRuns: () => request<HealthSnapshot>("/integrations/health"),
+  getMode: () => request<{ mode: string; break_it: boolean }>("/integration/mode"),
+  setMode: (payload: { break_it?: boolean; mode?: string }) =>
+    request<{ mode: string; break_it: boolean }>("/integration/mode", {
+      method: "PUT",
+      body: JSON.stringify(payload),
+    }),
+  sync: (mode?: string) =>
+    request<{ successes: number; attempts: number }>("/integrations/sync", {
+      method: "POST",
+      body: JSON.stringify(mode ? { mode } : {}),
+    }),
+  profiles: () => request<MappingProfile[]>("/mapping-profiles"),
+  preview: (file: File, entityType = "shipments") => {
+    const body = new FormData();
+    body.set("file", file);
+    body.set("entity_type", entityType);
+    return request<Preview>("/implementation/preview", { method: "POST", body });
+  },
+  saveProfile: (payload: {
+    name: string;
+    customer_name: string;
+    entity_type: string;
+    column_map: Record<string, string>;
+  }) => request<{ id: string }>("/mapping-profiles", { method: "POST", body: JSON.stringify(payload) }),
+  runImplementation: (file: File, profileId: string) => {
+    const body = new FormData();
+    body.set("file", file);
+    body.set("profile_id", profileId);
+    return request<ImplementationReport>("/implementation/run", { method: "POST", body });
+  },
+  ingest: (entityType: string, file: File, columnMap?: Record<string, string>) => {
+    const body = new FormData();
+    body.set("file", file);
+    if (columnMap) body.set("column_map", JSON.stringify(columnMap));
+    return request<{ row_count: number; error_count: number; already_imported: boolean }>(
+      `/ingest/${entityType}`,
+      { method: "POST", body },
+    );
+  },
+  documents: (query = "") => request<DocumentRow[]>(`/documents${query}`),
+  document: (id: string) => request<DocumentDetail>(`/documents/${id}`),
+  documentPage: (id: string, page: number) => request<DocumentPage>(`/documents/${id}/pages/${page}`),
+  uploadDocument: (file: File, shipmentId?: string, docType?: string) => {
+    const body = new FormData();
+    body.set("file", file);
+    if (shipmentId) body.set("shipment_id", shipmentId);
+    if (docType) body.set("doc_type", docType);
+    return request<DocumentRow>("/documents", { method: "POST", body });
+  },
+  documentFile: async (id: string) => {
+    const token = localStorage.getItem("nexus.access_token");
+    const response = await fetch(`/api/v1/documents/${id}/file`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    if (!response.ok) throw new ApiError(`Request failed (${response.status})`);
+    return URL.createObjectURL(await response.blob());
+  },
+  jobs: () => request<JobRow[]>("/jobs"),
+  retryJob: (id: string) => request<{ id: string; status: string }>(`/jobs/${id}/retry`, { method: "POST" }),
+};
+
+export type ExceptionRow = {
+  id: string;
+  reference_no: string;
+  supplier: string;
+  carrier: string;
+  destination_port: string;
+  rule_code: string;
+  severity: string;
+  status: string;
+  evidence: { count?: number; items?: Record<string, unknown>[] };
+  detected_at: string;
+  canonical_rule_code?: string;
+  title?: string;
+  summary?: string;
+  version: number;
+  assigned_to?: string | null;
+};
+
+export type ExceptionEvent = { id: string; event_type: string; body: string; payload: Record<string, unknown>; created_at: string };
+export type RuleConfig = { id?: string; rule_code: string; enabled: boolean; severity: string; params: Record<string, unknown> };
+
+export type DocumentJob = { id: string; stage: string; status: string; attempts: number; max_attempts: number; run_after: string; last_error: string };
+export type DocumentPage = { page_no: number; text: string; text_source: string; ocr_confidence: number | null; width: number | null; height: number | null };
+export type DocumentRow = {
+  id: string; shipment_id: string | null; uploaded_by: string; doc_type: string; doc_type_source: string;
+  original_filename: string; mime_type: string; size_bytes: number; sha256: string; page_count: number;
+  status: string; status_message: string; version: number; created_at: string; updated_at: string; jobs: DocumentJob[];
+};
+export type DocumentDetail = DocumentRow & { pages: DocumentPage[] };
+export type JobRow = DocumentJob & { document_id: string; locked_by: string | null; locked_at: string | null; duration_ms: number | null };
+
+export type Claim = {
+  text: string;
+  label: "confirmed" | "hypothesis";
+  evidence_refs: string[];
+  verified: boolean;
+};
+
+export type Step = {
+  step_no: number;
+  tool_name: string;
+  tool_args: Record<string, unknown>;
+  row_count: number;
+  duration_ms: number;
+  rows: Record<string, unknown>[];
+};
+
+export type Investigation = {
+  id: string;
+  question: string;
+  summary: string;
+  limitations: string[];
+  recommended_actions: { type: string; reason: string }[];
+  steps: Step[];
+  claims: Claim[];
+};
+
+export type Action = {
+  id: string;
+  action_type: string;
+  draft_subject: string;
+  draft_body: string;
+  status: string;
+  evidence: Record<string, unknown> | null;
+  reject_reason?: string | null;
+};
+
+export type AuditRow = {
+  id: string;
+  actor: string;
+  event_type: string;
+  entity_type: string;
+  timestamp: string;
+  payload: Record<string, unknown>;
+};
+
+export type RuleSetting = { key: string; value: string; description: string };
+
+export type ImpactPreview = {
+  before_total: number;
+  after_total: number;
+  delta_total: number;
+  changes: { rule_code: string; before: number; after: number; delta: number }[];
+};
+
+export type HealthSnapshot = {
+  connector: string;
+  last_success_at: string | null;
+  recent_attempts: number;
+  recent_successes: number;
+  recent_failures: number;
+  mode?: string;
+  break_it?: boolean;
+  runs: {
+    id: string;
+    shipment_reference: string;
+    attempt_no: number;
+    retry_count: number;
+    status: string;
+    duration_ms: number;
+    error_message: string;
+    started_at: string;
+  }[];
+};
+
+export type Preview = {
+  headers: string[];
+  suggested_map: Record<string, string>;
+  canonical_fields: string[];
+  required_fields: string[];
+  sample_rows: Record<string, string>[];
+};
+
+export type ImplementationReport = {
+  rows_accepted: number;
+  rows_rejected: number;
+  markdown: string;
+  test_result: { exceptions_by_rule: Record<string, number> };
+};
+
+export type MappingProfile = {
+  id: string;
+  name: string;
+  customer_name: string;
+  entity_type: string;
+  column_map: Record<string, string>;
+};
+
+export type DashboardSummary = {
+  kpis: {
+    open_exceptions: number;
+    high_severity: number;
+    shipments: number;
+    sync_failures: number;
+  };
+  exceptions_by_rule: { rule_code: string; count: number }[];
+  delays_by_port: { port: string; late_count: number; total_count: number }[];
+  recent_activity: { event_type: string; actor: string; timestamp: string }[];
+};

@@ -1,0 +1,75 @@
+import asyncio
+import os
+import socket
+
+import pytest
+from fastapi.testclient import TestClient
+
+from app.core.config import get_settings
+from app.db.session import reset_engine
+
+
+def _windows_socketpair(*_args, **_kwargs):
+    """TCP loopback fallback for this host's blocked AF_UNIX socketpair."""
+    listener = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    listener.bind(("127.0.0.1", 0))
+    listener.listen(1)
+    left = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+    left.connect(listener.getsockname())
+    right, _ = listener.accept()
+    listener.close()
+    return left, right
+
+
+@pytest.fixture
+def client(tmp_path, monkeypatch):
+    # AnyIO's Windows TestClient portal can hang while creating a Proactor
+    # socketpair. Selector policy is stable for synchronous HTTPX tests and
+    # does not affect the production Uvicorn event loop.
+    if hasattr(asyncio, "WindowsSelectorEventLoopPolicy"):
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+    if os.name == "nt":
+        monkeypatch.setattr(socket, "socketpair", _windows_socketpair)
+    database = (tmp_path / "nexus.db").as_posix()
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{database}")
+    monkeypatch.setenv("API_KEY", "test-key")
+    monkeypatch.setenv("DEMO_MODE", "true")
+    monkeypatch.setenv("LLM_PROVIDER", "fake")
+    monkeypatch.setenv("SYNC_BACKOFF_SECONDS", "0")
+    monkeypatch.setenv("SYNC_TIMEOUT_SECONDS", "2")
+    get_settings.cache_clear()
+    reset_engine()
+    from app.main import app
+
+    with TestClient(app) as test_client:
+        login = test_client.post(
+            "/api/v1/auth/login",
+            json={"email": "admin@nexus.local", "password": "nexus-admin"},
+        )
+        assert login.status_code == 200, login.text
+        test_client.headers.update({
+            "Authorization": f"Bearer {login.json()['access_token']}",
+            "X-Actor": "admin@nexus.local",
+            "X-API-Key": "test-key",
+        })
+        yield test_client
+    reset_engine()
+    get_settings.cache_clear()
+
+
+@pytest.fixture
+def auth_headers(client):
+    response = client.post("/api/v1/auth/login", json={"email": "admin@nexus.local", "password": "nexus-admin"})
+    assert response.status_code == 200, response.text
+    return {"Authorization": f"Bearer {response.json()['access_token']}", "X-Actor": "tester"}
+
+
+def test_postgres_available_in_ci():
+    url = os.environ.get("DATABASE_URL", "")
+    if not url.startswith("postgres"):
+        pytest.skip("Postgres is checked when DATABASE_URL points at it")
+    from sqlalchemy import create_engine, text
+
+    engine = create_engine(url)
+    with engine.connect() as connection:
+        assert connection.execute(text("select 1")).scalar() == 1

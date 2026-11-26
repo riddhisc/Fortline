@@ -1,0 +1,4 @@
+BL Number,Vendor,Shipping Line,Load Port,POD,ETA,Trade Term,CCY
+BL-9001,Aruna Exports,Oceanic Freight,Shanghai,Mundra,01/11/2026,FOB,INR
+BL-9002,Shree Cottons,Harbor Link,Singapore,Nhava Sheva,not-a-date,CIF,INR
+BL-9003,Malabar Spices,Indus Carriers,Colombo,Chennai,20/11/2026,FOB,USD

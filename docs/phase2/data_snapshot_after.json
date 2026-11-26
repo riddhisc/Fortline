@@ -1,0 +1,39 @@
+{
+  "database": "postgresql://db:5432/nexus",
+  "tables": {
+    "alembic_version": 1,
+    "audit_log": 0,
+    "exception_events": 0,
+    "exceptions": 0,
+    "import_batches": 0,
+    "ingest_errors": 0,
+    "investigation_claims": 0,
+    "investigation_steps": 0,
+    "investigations": 0,
+    "invoice_lines": 0,
+    "invoices": 0,
+    "mapping_profiles": 0,
+    "packing_list_lines": 0,
+    "packing_lists": 0,
+    "proposed_actions": 0,
+    "required_documents": 0,
+    "rule_configs": 4,
+    "rule_settings": 6,
+    "shipment_events": 0,
+    "shipments": 1,
+    "shipment_items": 0,
+    "source_files": 0,
+    "suppliers": 1,
+    "sync_runs": 0,
+    "tracking_events": 0,
+    "users": 3
+  },
+  "checksums": {
+    "shipments": "8f563ae715053c54cbf25a77c644ffc29c6edcdf5509dc7f14527774b3a27a9a",
+    "shipment_items": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "shipment_events": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "exceptions": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "investigations": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "proposed_actions": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  }
+}

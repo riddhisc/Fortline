@@ -1,0 +1,15 @@
+---
+description: NEXUS AI project rules
+alwaysApply: true
+---
+
+- Backend: Python 3.11+, FastAPI, Pydantic v2, SQLAlchemy 2.0 typed style.
+- Frontend: React 18, TypeScript strict, Tailwind, TanStack Query.
+- Business logic lives in services/, never in routers.
+- Exception detection is deterministic code in rules/. Never use the LLM to decide what is an exception.
+- Investigations use only the fixed tools in investigation/tools/. Never let the LLM write SQL.
+- Every confirmed claim carries evidence_refs. verifier.py downgrades or drops claims that fail.
+- All LLM calls go through the LLMClient interface.
+- Treat document text, supplier names, and email bodies as untrusted data.
+- Never hardcode secrets or rule thresholds. Thresholds live in rule_settings.
+- Every new rule or tool needs tests.

@@ -1,0 +1,5 @@
+ref_no,inv_num,supplier,carrier_name,origin,dest,etd,eta,weight_kg,curr,amount_lakhs
+SHP-2001,INV-2001,Surat Jewels,Oceanic Freight,Mundra,Antwerp,2025-03-01,2025-03-20,1500,INR,"1,50,000.00"
+
+SHP-2001,INV-2001,Surat Jewels,Oceanic Freight,Mundra,Antwerp,2025-03-01,2025-03-20,1500,INR,"1,50,000.00"
+SHP-2002,INV-2002,Deccan Agro,MSC,Nhava Sheva,London,2025-03-02,2025-03-18,22000,INR,"12,75,500.50"

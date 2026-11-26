@@ -1,0 +1,5 @@
+{
+  "questions": 15,
+  "tool_selection_accuracy": 1.0,
+  "claim_verification": "enforced in tests/test_verifier.py and the Mundra investigation test"
+}

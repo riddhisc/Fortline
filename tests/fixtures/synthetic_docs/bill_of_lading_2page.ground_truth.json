@@ -1,0 +1,11 @@
+{
+  "document_type": "bill_of_lading",
+  "intended_fields": {
+    "B/L No": "BL-SYN-1001",
+    "Shipment Ref": "SHP-SYN-1001",
+    "Vessel": "NEXUS STAR",
+    "Voyage": "NS-42"
+  },
+  "source_text": "BILL OF LADING\nB/L No: BL-SYN-1001\nShipment Ref: SHP-SYN-1001\nVessel: NEXUS STAR\nVoyage: NS-42\nSynthetic fixture only; no real shipping data.",
+  "page_count": 2
+}

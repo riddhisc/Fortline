@@ -1,0 +1,11 @@
+{
+  "document_type": "commercial_invoice",
+  "intended_fields": {
+    "Invoice No": "INV-SYN-1001",
+    "Shipment Ref": "SHP-SYN-1001",
+    "Currency": "USD",
+    "Total": "12500.00"
+  },
+  "source_text": "COMMERCIAL INVOICE\nInvoice No: INV-SYN-1001\nShipment Ref: SHP-SYN-1001\nCurrency: USD\nTotal: 12500.00\nSynthetic fixture only; no real shipping data.",
+  "page_count": 1
+}
