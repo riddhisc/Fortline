@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "document.approved",
+  "type": "object",
+  "required": ["document_id", "approved_by", "approved_at"],
+  "properties": {
+    "document_id": { "type": "string" },
+    "kind": { "type": "string" },
+    "approved_by": { "type": "string" },
+    "approved_at": { "type": "string", "format": "date-time" }
+  }
+}

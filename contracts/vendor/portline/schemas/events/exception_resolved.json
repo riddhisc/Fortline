@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "exception.resolved",
+  "type": "object",
+  "required": ["exception_id", "resolved_at", "resolution"],
+  "properties": {
+    "exception_id": { "type": "string" },
+    "resolved_at": { "type": "string", "format": "date-time" },
+    "resolution": { "type": "string" }
+  }
+}

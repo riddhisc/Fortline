@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "free_days.running_out",
+  "type": "object",
+  "required": ["free_days_remaining", "demurrage_starts_at"],
+  "properties": {
+    "free_days_remaining": { "type": "integer" },
+    "demurrage_starts_at": { "type": "string", "format": "date-time" },
+    "daily_rate_inr": { "type": "number" }
+  }
+}

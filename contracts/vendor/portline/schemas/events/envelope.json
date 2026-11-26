@@ -1,0 +1,16 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "EventEnvelope",
+  "type": "object",
+  "required": ["schema_version", "event_id", "job_ref", "event_type", "occurred_at", "source", "data"],
+  "properties": {
+    "schema_version": { "type": "string", "enum": ["1"] },
+    "event_id": { "type": "string", "format": "uuid" },
+    "job_ref": { "type": "string", "pattern": "^JOB-\\d{4}-\\d{6}$" },
+    "event_type": { "type": "string" },
+    "occurred_at": { "type": "string", "format": "date-time" },
+    "source": { "type": "string", "enum": ["portline", "fortline"] },
+    "data": { "type": "object" }
+  },
+  "additionalProperties": false
+}

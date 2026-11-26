@@ -1,0 +1,15 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "TruckAssignedData",
+  "type": "object",
+  "required": ["job_ref", "truck_id", "truck_name", "truck_class"],
+  "properties": {
+    "job_ref": { "type": "string", "pattern": "^JOB-\\d{4}-\\d{6}$" },
+    "truck_id": { "type": "string" },
+    "truck_name": { "type": "string" },
+    "truck_class": { "type": "string" },
+    "driver_name": { "type": "string" },
+    "driver_phone": { "type": "string" },
+    "assigned_at": { "type": "string", "format": "date-time" }
+  }
+}

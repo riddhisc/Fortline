@@ -1,0 +1,20 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "truck.departed_pickup",
+  "type": "object",
+  "required": ["container_no", "location"],
+  "properties": {
+    "container_no": { "type": "string" },
+    "lr_no": { "type": "string" },
+    "eway_bill_no": { "type": "string" },
+    "eway_valid_until": { "type": "string", "format": "date-time" },
+    "location": {
+      "type": "object",
+      "required": ["lat", "lng"],
+      "properties": {
+        "lat": { "type": "number" },
+        "lng": { "type": "number" }
+      }
+    }
+  }
+}

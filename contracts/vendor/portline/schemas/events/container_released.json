@@ -1,0 +1,14 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "ContainerReleasedData",
+  "type": "object",
+  "required": ["job_ref", "container_no", "terminal_node"],
+  "properties": {
+    "job_ref": { "type": "string", "pattern": "^JOB-\\d{4}-\\d{6}$" },
+    "container_no": { "type": "string" },
+    "terminal_node": { "type": "string" },
+    "released_at": { "type": "string", "format": "date-time" },
+    "pickup_valid_until": { "type": ["string", "null"] },
+    "free_days_remaining": { "type": ["integer", "null"] }
+  }
+}

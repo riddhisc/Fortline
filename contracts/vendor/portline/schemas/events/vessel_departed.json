@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "vessel.departed",
+  "type": "object",
+  "required": ["vessel_name", "voyage_no", "departed_at"],
+  "properties": {
+    "vessel_name": { "type": "string" },
+    "voyage_no": { "type": "string" },
+    "departed_at": { "type": "string", "format": "date-time" },
+    "destination_port": { "type": "string" }
+  }
+}

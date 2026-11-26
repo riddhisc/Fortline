@@ -1,0 +1,13 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "container.gated_in_port",
+  "type": "object",
+  "required": ["container_no", "port_node"],
+  "properties": {
+    "container_no": { "type": "string" },
+    "port_node": { "type": "string" },
+    "gate_terminal": { "type": "string" },
+    "weight_kg": { "type": "number" },
+    "gated_in_at": { "type": "string", "format": "date-time" }
+  }
+}

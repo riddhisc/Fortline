@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "cutoff.at_risk",
+  "type": "object",
+  "required": ["cutoff_time", "hours_remaining"],
+  "properties": {
+    "cutoff_time": { "type": "string", "format": "date-time" },
+    "hours_remaining": { "type": "number" },
+    "terminal": { "type": "string" }
+  }
+}

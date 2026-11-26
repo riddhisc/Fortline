@@ -1,0 +1,11 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "delivery.completed",
+  "type": "object",
+  "required": ["delivered_at", "received_by"],
+  "properties": {
+    "delivered_at": { "type": "string", "format": "date-time" },
+    "received_by": { "type": "string" },
+    "signature_ref": { "type": "string" }
+  }
+}

@@ -1,0 +1,17 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "road_leg.delayed",
+  "type": "object",
+  "required": ["reason"],
+  "properties": {
+    "reason": { "type": "string" },
+    "revised_eta": { "type": "string", "format": "date-time" },
+    "location": {
+      "type": "object",
+      "properties": {
+        "lat": { "type": "number" },
+        "lng": { "type": "number" }
+      }
+    }
+  }
+}

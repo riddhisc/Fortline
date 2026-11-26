@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "pod.uploaded",
+  "type": "object",
+  "required": ["document_id", "filename"],
+  "properties": {
+    "document_id": { "type": "string" },
+    "filename": { "type": "string" },
+    "content_type": { "type": "string" },
+    "size_bytes": { "type": "integer" }
+  }
+}

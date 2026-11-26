@@ -1,0 +1,12 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "title": "shipment.customs_cleared",
+  "type": "object",
+  "required": ["boe_no", "cleared_at"],
+  "properties": {
+    "boe_no": { "type": "string" },
+    "cleared_at": { "type": "string", "format": "date-time" },
+    "customs_office": { "type": "string" },
+    "duty_status": { "type": "string" }
+  }
+}
