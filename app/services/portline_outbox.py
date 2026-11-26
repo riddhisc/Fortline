@@ -1,0 +1,246 @@
+"""Transactional Outbox Service and Poll Repair for Portline."""
+
+from __future__ import annotations
+
+import logging
+import random
+import uuid
+from datetime import datetime, timedelta, timezone
+from pathlib import Path
+from typing import Any
+
+from sqlalchemy import or_, select
+from sqlalchemy.orm import Session
+
+from app.core.errors import AppError
+from app.models.entities import OutboxEvent, PortlineJob, SyncRun, utcnow
+from app.services.portline_client import PortlineClient
+from app.services.portline_webhook import load_event_schema, process_inbound_portline_event
+
+logger = logging.getLogger(__name__)
+
+CONTRACT_SCHEMAS_DIR = (
+    Path(__file__).resolve().parents[2] / "contracts" / "vendor" / "portline" / "schemas" / "events"
+)
+
+OUTBOUND_EVENT_SCHEMA_MAP = {
+    "shipment.customs_cleared": "shipment_customs_cleared.json",
+    "container.released": "container_released.json",
+    "shipment.held": "shipment_held.json",
+    "vessel.departed": "vessel_departed.json",
+    "cutoff.at_risk": "cutoff_at_risk.json",
+    "free_days.running_out": "free_days_running_out.json",
+    "exception.opened": "exception_opened.json",
+    "exception.resolved": "exception_resolved.json",
+    "document.approved": "document_approved.json",
+}
+
+
+def enqueue_outbound_event(
+    session: Session,
+    job_ref: str,
+    event_type: str,
+    data: dict[str, Any],
+    event_id: uuid.UUID | None = None,
+) -> OutboxEvent:
+    """Write an outbound event into the outbox in the SAME database transaction as business logic."""
+    schema_name = OUTBOUND_EVENT_SCHEMA_MAP.get(event_type)
+    if not schema_name:
+        raise AppError(
+            code="invalid_outbound_event_type",
+            message=f"Unsupported outbound event type '{event_type}'",
+            status=400,
+        )
+
+    # Validate data against schema required properties
+    schema = load_event_schema(schema_name)
+    for req_field in schema.get("required", []):
+        if req_field not in data or data[req_field] is None:
+            prop_spec = schema.get("properties", {}).get(req_field, {})
+            prop_type = prop_spec.get("type")
+            if isinstance(prop_type, list) and "null" in prop_type:
+                continue
+            raise AppError(
+                code="missing_required_property",
+                message=f"Missing required property '{req_field}' for outbound event '{event_type}'",
+                status=422,
+            )
+
+    eid = event_id or uuid.uuid4()
+    now_iso = datetime.now(timezone.utc).isoformat()
+
+    envelope = {
+        "schema_version": "1",
+        "event_id": str(eid),
+        "job_ref": job_ref,
+        "event_type": event_type,
+        "occurred_at": now_iso,
+        "source": "fortline",
+        "data": data,
+    }
+
+    outbox_row = OutboxEvent(
+        id=uuid.uuid4(),
+        event_id=eid,
+        job_ref=job_ref,
+        event_type=event_type,
+        payload=envelope,
+        status="pending",
+        attempts=0,
+        next_retry_at=utcnow(),
+        created_at=utcnow(),
+    )
+    session.add(outbox_row)
+    return outbox_row
+
+
+def dispatch_outbox_events(
+    session: Session,
+    client: PortlineClient | None = None,
+    limit: int = 50,
+) -> int:
+    """Dispatch pending outbox events with exponential backoff, jitter, and dead-letter queue."""
+    client = client or PortlineClient()
+    now = utcnow()
+
+    # Query pending events that are ready to attempt
+    query = (
+        select(OutboxEvent)
+        .where(
+            OutboxEvent.status == "pending",
+            or_(OutboxEvent.next_retry_at.is_(None), OutboxEvent.next_retry_at <= now),
+        )
+        .order_by(OutboxEvent.created_at.asc())
+        .limit(limit)
+    )
+    events = session.scalars(query).all()
+    if not events:
+        return 0
+
+    batch_id = str(uuid.uuid4())
+    delivered_count = 0
+
+    for ev in events:
+        started_at = utcnow()
+        try:
+            client.post_event(ev.payload, idempotency_key=str(ev.event_id))
+            ev.status = "delivered"
+            ev.sent_at = utcnow()
+            ev.last_error = None
+            delivered_count += 1
+
+            # Log to SyncRun
+            session.add(
+                SyncRun(
+                    connector="portline_outbound",
+                    batch_id=batch_id,
+                    shipment_reference=ev.job_ref,
+                    attempt_no=ev.attempts + 1,
+                    status="success",
+                    http_status=200,
+                    last_success_at=utcnow(),
+                    started_at=started_at,
+                )
+            )
+
+        except Exception as exc:
+            ev.attempts += 1
+            ev.last_error = str(exc)
+            logger.warning(
+                "Outbox dispatch failed for %s (%s, attempt %d): %s",
+                ev.event_id,
+                ev.event_type,
+                ev.attempts,
+                exc,
+            )
+
+            if ev.attempts >= 5:
+                ev.status = "dead_letter"
+                logger.error("Outbox event %s dead-lettered after %d attempts", ev.event_id, ev.attempts)
+            else:
+                backoff = (2 ** ev.attempts) * 0.5 + random.uniform(0.01, 0.1)
+                ev.next_retry_at = utcnow() + timedelta(seconds=backoff)
+
+            session.add(
+                SyncRun(
+                    connector="portline_outbound",
+                    batch_id=batch_id,
+                    shipment_reference=ev.job_ref,
+                    attempt_no=ev.attempts,
+                    status="error",
+                    error_message=str(exc)[:500],
+                    started_at=started_at,
+                )
+            )
+
+    session.commit()
+    return delivered_count
+
+
+def replay_outbox_event(
+    session: Session,
+    event_id: uuid.UUID,
+    client: PortlineClient | None = None,
+) -> OutboxEvent:
+    """Manually replay a dead-lettered or failed outbox event."""
+    ev = session.scalar(select(OutboxEvent).where(OutboxEvent.event_id == event_id))
+    if not ev:
+        raise AppError("outbox_event_not_found", f"Outbox event {event_id} not found", status=404)
+
+    ev.status = "pending"
+    ev.attempts = 0
+    ev.next_retry_at = utcnow()
+    session.commit()
+
+    dispatch_outbox_events(session, client=client, limit=1)
+    session.refresh(ev)
+    return ev
+
+
+def poll_repair_portline_jobs(
+    session: Session,
+    client: PortlineClient | None = None,
+    updated_since: datetime | None = None,
+) -> dict[str, Any]:
+    """Poll Portline for jobs and ingest any missing events without duplicates."""
+    client = client or PortlineClient()
+    jobs_response = client.get_jobs(updated_since=updated_since)
+    job_items = jobs_response if isinstance(jobs_response, list) else jobs_response.get("items", [])
+
+    repaired_jobs = 0
+    ingested_events = 0
+
+    for item in job_items:
+        job_ref = item.get("job_ref")
+        if not job_ref:
+            continue
+
+        events = client.get_job_events(job_ref)
+        if not events:
+            continue
+
+        repaired_this_job = False
+        for raw_event in events:
+            # Reconstruct envelope if inner payload
+            payload = raw_event if "schema_version" in raw_event else {
+                "schema_version": "1",
+                "event_id": str(raw_event.get("event_id") or uuid.uuid4()),
+                "job_ref": job_ref,
+                "event_type": raw_event.get("type") or raw_event.get("event_type"),
+                "occurred_at": raw_event.get("occurred_at") or raw_event.get("created_at") or datetime.now(timezone.utc).isoformat(),
+                "source": "portline",
+                "data": raw_event.get("payload") or raw_event.get("data") or {},
+            }
+            res = process_inbound_portline_event(session, payload)
+            if res.get("status") in ("processed", "flagged"):
+                ingested_events += 1
+                repaired_this_job = True
+
+        if repaired_this_job:
+            repaired_jobs += 1
+
+    return {
+        "jobs_inspected": len(job_items),
+        "jobs_repaired": repaired_jobs,
+        "events_ingested": ingested_events,
+    }

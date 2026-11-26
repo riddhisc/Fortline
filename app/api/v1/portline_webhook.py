@@ -82,3 +82,78 @@ async def receive_portline_event(
     # 6. Process event idempotently & update state
     result = process_inbound_portline_event(session=session, payload=payload)
     return result
+
+
+@router.get(
+    "/api/integrations/portline/outbox",
+    status_code=status.HTTP_200_OK,
+    summary="List Portline outbound outbox events",
+)
+def list_outbox_events(
+    session: Session = Depends(get_db),
+    status_filter: str | None = None,
+    limit: int = 50,
+) -> list[dict]:
+    from sqlalchemy import select
+    from app.models.entities import OutboxEvent
+
+    query = select(OutboxEvent).order_by(OutboxEvent.created_at.desc()).limit(limit)
+    if status_filter:
+        query = query.where(OutboxEvent.status == status_filter)
+
+    events = session.scalars(query).all()
+    return [
+        {
+            "id": str(ev.id),
+            "event_id": str(ev.event_id),
+            "job_ref": ev.job_ref,
+            "event_type": ev.event_type,
+            "status": ev.status,
+            "attempts": ev.attempts,
+            "last_error": ev.last_error,
+            "created_at": ev.created_at.isoformat() if ev.created_at else None,
+            "sent_at": ev.sent_at.isoformat() if ev.sent_at else None,
+            "next_retry_at": ev.next_retry_at.isoformat() if ev.next_retry_at else None,
+        }
+        for ev in events
+    ]
+
+
+@router.post(
+    "/api/integrations/portline/outbox/{event_id}/replay",
+    status_code=status.HTTP_200_OK,
+    summary="Replay a specific outbox event",
+)
+def replay_outbox(
+    event_id: str,
+    session: Session = Depends(get_db),
+) -> dict:
+    import uuid
+    from app.services.portline_outbox import replay_outbox_event
+
+    try:
+        eid = uuid.UUID(event_id)
+    except ValueError as exc:
+        raise AppError("invalid_uuid", f"Invalid UUID: {event_id}", status=400) from exc
+
+    ev = replay_outbox_event(session, event_id=eid)
+    return {
+        "status": ev.status,
+        "event_id": str(ev.event_id),
+        "attempts": ev.attempts,
+        "last_error": ev.last_error,
+    }
+
+
+@router.post(
+    "/api/integrations/portline/poll-repair",
+    status_code=status.HTTP_200_OK,
+    summary="Trigger scheduled poll repair against Portline API",
+)
+def trigger_poll_repair(
+    session: Session = Depends(get_db),
+) -> dict:
+    from app.services.portline_outbox import poll_repair_portline_jobs
+
+    result = poll_repair_portline_jobs(session)
+    return result

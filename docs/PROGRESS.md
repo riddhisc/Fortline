@@ -27,7 +27,12 @@
   - Deduplication via `inbound_events.event_id` unique constraint.
   - Non-regressive state machine: older out-of-order events never move leg or snapshot status backwards.
   - Verified against live Portline Docker stack in Compose with 5/5 outbox events delivered.
-- [ ] **Step 4: PortlineClient + Outbox Dispatcher + Poll Repair**
+- [x] **Step 4: PortlineClient + Outbox Dispatcher + Poll Repair** (Commit `feat(client): PortlineClient, outbox dispatcher and poll repair`)
+  - Typed `PortlineClient` with HMAC request signing, circuit breaker (CLOSED/OPEN/HALF_OPEN), exponential backoff & jitter.
+  - Atomic transactional outbox enqueueing (`enqueue_outbound_event`) ensuring zero events on rolled-back transactions.
+  - Outbox dispatcher with dead-letter queue after 5 attempts, replay endpoint `POST /api/integrations/portline/outbox/{event_id}/replay`.
+  - Poll repair `POST /api/integrations/portline/poll-repair` reconciling jobs via `GET /api/jobs?updated_since=`.
+  - Live verified: dispatched `shipment.held` and `document.approved` to live Portline API and verified receipt in Portline's `inbound_events` table.
 - [ ] **Step 5: Cross-System Rules & Playbooks**
 - [ ] **Step 6: Journey Endpoint & UI Integration**
 - [ ] **Step 7: Scenario Runner & Stack Scripts**
