@@ -13,6 +13,7 @@ from functools import lru_cache
 from pathlib import Path
 
 from sqlalchemy import select
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -192,11 +193,8 @@ def validate_event_payload(payload: dict, session: Session | None = None) -> Non
     event_type = payload["event_type"]
     schema_name = EVENT_TYPE_SCHEMA_MAP.get(event_type)
     if not schema_name:
-        raise AppError(
-            code="unsupported_event_type",
-            message=f"Unsupported or unknown Portline event_type '{event_type}'",
-            status=422,
-        )
+        # Unknown event_type: stored and flagged downstream without crashing
+        return
 
     schema = load_event_schema(schema_name)
     data = payload["data"]
@@ -247,6 +245,37 @@ def process_inbound_portline_event(session: Session, payload: dict) -> dict:
             "event_id": str(event_id),
             "job_ref": job_ref,
             "message": "Event has already been processed (idempotent)",
+        }
+
+    # Handle unknown event_type: store and flag, nothing crashes
+    if event_type not in EVENT_TYPE_SCHEMA_MAP:
+        inbound = InboundEvent(
+            event_id=event_id,
+            job_ref=job_ref,
+            event_type=event_type,
+            occurred_at=occurred_at,
+            source=source,
+            payload=payload,
+            status="flagged",
+            created_at=utcnow(),
+        )
+        session.add(inbound)
+        try:
+            session.commit()
+        except IntegrityError:
+            session.rollback()
+            return {
+                "status": "already_processed",
+                "event_id": str(event_id),
+                "job_ref": job_ref,
+                "message": "Event has already been processed (idempotent)",
+            }
+        return {
+            "status": "flagged",
+            "event_id": str(event_id),
+            "job_ref": job_ref,
+            "event_type": event_type,
+            "message": f"Unknown event type '{event_type}' stored and flagged",
         }
 
     # Record into inbound_events table
@@ -456,7 +485,16 @@ def process_inbound_portline_event(session: Session, payload: dict) -> dict:
         if not is_older and current_rank < STATUS_RANK["gated_in_port"]:
             snapshot.status = "compliance_issue"
 
-    session.commit()
+    try:
+        session.commit()
+    except IntegrityError:
+        session.rollback()
+        return {
+            "status": "already_processed",
+            "event_id": str(event_id),
+            "job_ref": job_ref,
+            "message": "Event has already been processed (idempotent)",
+        }
 
     return {
         "status": "processed",

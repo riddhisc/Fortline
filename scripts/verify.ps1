@@ -1,5 +1,6 @@
 param(
-    [switch]$SkipBrowser
+    [switch]$SkipBrowser,
+    [switch]$ContractOnly
 )
 
 $ErrorActionPreference = "Stop"
@@ -9,10 +10,17 @@ if (-not (Test-Path $Python)) {
     $Python = "python"
 }
 
-$argsList = @(Join-Path $Root "tests\scripts\run_all.py")
-if ($SkipBrowser) {
-    $argsList += "--skip-browser"
+Write-Host "Running Fortline Portline contract & webhook tests..." -ForegroundColor Cyan
+& $Python -m pytest (Join-Path $Root "tests\contract") -v
+if ($LASTEXITCODE -ne 0) {
+    exit $LASTEXITCODE
 }
 
-& $Python @argsList
-exit $LASTEXITCODE
+if (-not $ContractOnly) {
+    $argsList = @(Join-Path $Root "tests\scripts\run_all.py")
+    if ($SkipBrowser) {
+        $argsList += "--skip-browser"
+    }
+    & $Python @argsList
+    exit $LASTEXITCODE
+}

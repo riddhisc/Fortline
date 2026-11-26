@@ -30,8 +30,11 @@ def client(tmp_path, monkeypatch):
         asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
     if os.name == "nt":
         monkeypatch.setattr(socket, "socketpair", _windows_socketpair)
-    database = (tmp_path / "nexus.db").as_posix()
-    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{database}")
+    database_url = os.environ.get("TEST_DATABASE_URL")
+    if not database_url:
+        database = (tmp_path / "nexus.db").as_posix()
+        database_url = f"sqlite:///{database}"
+    monkeypatch.setenv("DATABASE_URL", database_url)
     monkeypatch.setenv("API_KEY", "test-key")
     monkeypatch.setenv("DEMO_MODE", "true")
     monkeypatch.setenv("LLM_PROVIDER", "fake")

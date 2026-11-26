@@ -157,8 +157,43 @@ Confirmed is green with a check and the word Confirmed. Hypothesis is amber with
 
 ## Tests
 
+### Running tests from a fresh Command Prompt (Windows cmd.exe):
+1. Navigate to the project folder:
+   ```cmd
+   cd c:\Users\riddh\OneDrive\Desktop\Projects\Nexus_fde
+   ```
+2. Activate the virtual environment:
+   ```cmd
+   .venv\Scripts\activate.bat
+   ```
+3. Run the pytest suite using the venv python launcher:
+   ```cmd
+   python -m pytest
+   ```
+   Or run specific suites:
+   ```cmd
+   python -m pytest tests/contract/test_portline_webhook.py -v
+   ```
+
+### Running tests from PowerShell:
 ```powershell
-.\.venv\Scripts\python -m pytest
+cd c:\Users\riddh\OneDrive\Desktop\Projects\Nexus_fde
+.\.venv\Scripts\Activate.ps1
+python -m pytest tests/contract/test_portline_webhook.py -v
+```
+
+### Running tests against PostgreSQL:
+```cmd
+set TEST_DATABASE_URL=postgresql+psycopg://nexus:nexus@localhost:5432/nexus_test
+python -m pytest tests/contract/test_portline_webhook.py -v
+```
+Or inside Docker container:
+```cmd
+docker exec -e TEST_DATABASE_URL="postgresql+psycopg://nexus:nexus@db:5432/nexus" nexus_fde-api-1 python -m pytest tests/contract/test_portline_webhook.py -v
+```
+
+Frontend tests:
+```powershell
 cd frontend
 npm test
 npm run test:e2e

@@ -48,7 +48,7 @@ async def receive_portline_event(
             message="Missing X-Api-Key header",
             status=401,
         )
-    if settings.portline_api_key and x_api_key not in (settings.portline_api_key, "outbound"):
+    if settings.portline_api_key and x_api_key != settings.portline_api_key:
         raise AppError(
             code="invalid_api_key",
             message="Invalid X-Api-Key header",
