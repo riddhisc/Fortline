@@ -77,6 +77,18 @@ class Shipment(Base, TimestampMixin):
     source: Mapped[str] = mapped_column(String(24), default="manual")
     extra: Mapped[dict] = mapped_column(JSON, default=dict)
 
+    # Ocean and Portline integration fields
+    job_ref: Mapped[str | None] = mapped_column(String(64), unique=True, index=True, nullable=True)
+    booking_no: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    pol: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    pod: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    etd: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    gate_cutoff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    doc_cutoff_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    container_no: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    seal_no: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    free_days_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
     supplier: Mapped[Supplier] = relationship(back_populates="shipments")
     invoices: Mapped[list["Invoice"]] = relationship(back_populates="shipment")
     packing_lists: Mapped[list["PackingList"]] = relationship(back_populates="shipment")
@@ -486,7 +498,7 @@ class DocumentPage(Base):
 
 
 class Job(Base, TimestampMixin):
-    __tablename__ = "jobs"
+    __tablename__ = "document_jobs"
     __table_args__ = (
         CheckConstraint("stage IN ('parse','ocr')", name="ck_jobs_stage"),
         CheckConstraint("status IN ('queued','running','succeeded','failed','dead')", name="ck_jobs_status"),
@@ -509,3 +521,89 @@ class Job(Base, TimestampMixin):
     payload: Mapped[dict] = mapped_column(JsonType, default=dict)
 
     document: Mapped[Document] = relationship(back_populates="jobs")
+
+
+DocumentJob = Job
+
+
+class PortlineJob(Base, TimestampMixin):
+    __tablename__ = "jobs"
+    __table_args__ = (
+        CheckConstraint("kind IN ('export', 'import')", name="ck_jobs_kind"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    job_ref: Mapped[str] = mapped_column(String(64), unique=True, index=True)
+    customer_id: Mapped[str] = mapped_column(String(64), index=True)
+    kind: Mapped[str] = mapped_column(String(16))
+    status: Mapped[str] = mapped_column(String(32), default="created", index=True)
+
+    legs: Mapped[list["Leg"]] = relationship(back_populates="job", cascade="all, delete-orphan", order_by="Leg.seq")
+
+
+class Leg(Base, TimestampMixin):
+    __tablename__ = "legs"
+    __table_args__ = (
+        CheckConstraint("mode IN ('road', 'rail', 'ocean')", name="ck_legs_mode"),
+        CheckConstraint("source_system IN ('portline', 'fortline', 'manual')", name="ck_legs_source_system"),
+    )
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    mode: Mapped[str] = mapped_column(String(16))
+    from_node: Mapped[str] = mapped_column(String(120))
+    to_node: Mapped[str] = mapped_column(String(120))
+    status: Mapped[str] = mapped_column(String(32), default="pending")
+    planned_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    planned_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    actual_start: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    actual_end: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    source_system: Mapped[str] = mapped_column(String(16), default="manual")
+    details: Mapped[dict] = mapped_column(JsonType, default=dict)
+
+    job: Mapped[PortlineJob] = relationship(back_populates="legs")
+
+
+class RoadLegSnapshot(Base):
+    __tablename__ = "road_leg_snapshot"
+
+    job_ref: Mapped[str] = mapped_column(String(64), primary_key=True)
+    truck_reg_no: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    driver_name: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    eta_port: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    eta_consignee: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str | None] = mapped_column(String(32), nullable=True)
+    last_event_type: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    last_event_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
+
+
+class OutboxEvent(Base):
+    __tablename__ = "outbox_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    event_id: Mapped[uuid.UUID] = mapped_column(unique=True, index=True)
+    job_ref: Mapped[str] = mapped_column(String(64), index=True)
+    event_type: Mapped[str] = mapped_column(String(64))
+    payload: Mapped[dict] = mapped_column(JsonType)
+    status: Mapped[str] = mapped_column(String(24), default="pending", index=True)
+    attempts: Mapped[int] = mapped_column(Integer, default=0)
+    next_retry_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    last_error: Mapped[str | None] = mapped_column(Text, nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+    sent_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class InboundEvent(Base):
+    __tablename__ = "inbound_events"
+
+    id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
+    event_id: Mapped[uuid.UUID] = mapped_column(unique=True, index=True)
+    job_ref: Mapped[str] = mapped_column(String(64), index=True)
+    event_type: Mapped[str] = mapped_column(String(64))
+    occurred_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    source: Mapped[str] = mapped_column(String(32), default="portline")
+    payload: Mapped[dict] = mapped_column(JsonType)
+    status: Mapped[str] = mapped_column(String(24), default="processed")
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)

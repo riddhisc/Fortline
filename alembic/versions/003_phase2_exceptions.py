@@ -55,7 +55,14 @@ def upgrade() -> None:
     bind.execute(text("UPDATE exceptions SET title=rule_code WHERE title IS NULL OR title=''"))
     bind.execute(text("UPDATE exceptions SET summary=rule_code WHERE summary IS NULL OR summary=''"))
     bind.execute(text("UPDATE exceptions SET version=1 WHERE version IS NULL"))
-    bind.execute(text("UPDATE exceptions SET fingerprint=md5(id::text || coalesce(evidence::text,'')) WHERE fingerprint IS NULL OR fingerprint=''"))
+    if bind.dialect.name == "postgresql":
+        bind.execute(text("UPDATE exceptions SET fingerprint=md5(id::text || coalesce(evidence::text,'')) WHERE fingerprint IS NULL OR fingerprint=''"))
+    else:
+        from hashlib import md5
+        rows = bind.execute(text("SELECT id, evidence FROM exceptions WHERE fingerprint IS NULL OR fingerprint=''")).fetchall()
+        for r_id, ev in rows:
+            fp = md5(f"{r_id}{ev or ''}".encode()).hexdigest()
+            bind.execute(text("UPDATE exceptions SET fingerprint=:fp WHERE id=:id"), {"fp": fp, "id": str(r_id)})
     bind.execute(text("UPDATE exceptions SET status='auto_resolved' WHERE status='resolved'"))
     op.create_index("ix_exceptions_status_severity", "exceptions", ["status", "severity"])
     op.create_index("ix_exceptions_shipment_detected", "exceptions", ["shipment_id", "detected_at"])
@@ -67,20 +74,35 @@ def upgrade() -> None:
         postgresql_where=text("status NOT IN ('resolved', 'auto_resolved', 'dismissed')"),
         sqlite_where=text("status NOT IN ('resolved', 'auto_resolved', 'dismissed')"),
     )
-    op.create_check_constraint("ck_exceptions_scope", "exceptions", "scope IN ('shipment','document','cross')")
-    op.create_check_constraint("ck_exceptions_severity", "exceptions", "severity IN ('low','medium','high','critical')")
-    op.create_check_constraint("ck_exceptions_version", "exceptions", "version > 0")
+    if bind.dialect.name == "postgresql":
+        op.create_check_constraint("ck_exceptions_scope", "exceptions", "scope IN ('shipment','document','cross')")
+        op.create_check_constraint("ck_exceptions_severity", "exceptions", "severity IN ('low','medium','high','critical')")
+        op.create_check_constraint("ck_exceptions_version", "exceptions", "version > 0")
 
     rows = bind.execute(text("select id, created_at from exceptions")).fetchall()
     event_table = Base.metadata.tables["exception_events"]
+    from datetime import datetime, timezone
+    from uuid import UUID as _UUID
     for exception_id, created_at in rows:
-        bind.execute(event_table.insert().values(id=uuid4(), exception_id=exception_id, event_type="created",
-            body="Migrated from prototype exception", payload={}, created_at=created_at, updated_at=created_at))
+        exc_uuid = _UUID(str(exception_id)) if not isinstance(exception_id, _UUID) else exception_id
+        if isinstance(created_at, str):
+            try:
+                dt = datetime.fromisoformat(created_at)
+            except Exception:
+                dt = datetime.now(timezone.utc)
+        elif isinstance(created_at, datetime):
+            dt = created_at
+        else:
+            dt = datetime.now(timezone.utc)
+        bind.execute(event_table.insert().values(id=uuid4(), exception_id=exc_uuid, event_type="created",
+            body="Migrated from prototype exception", payload={}, created_at=dt, updated_at=dt))
 
 
 def downgrade() -> None:
-    for name in ("ck_exceptions_version", "ck_exceptions_severity", "ck_exceptions_scope"):
-        op.drop_constraint(name, "exceptions", type_="check")
+    bind = op.get_bind()
+    if bind.dialect.name == "postgresql":
+        for name in ("ck_exceptions_version", "ck_exceptions_severity", "ck_exceptions_scope"):
+            op.drop_constraint(name, "exceptions", type_="check")
     for name in ("uq_exceptions_active_fingerprint", "ix_exceptions_shipment_detected", "ix_exceptions_status_severity"):
         op.drop_index(name, table_name="exceptions")
     bind = op.get_bind()

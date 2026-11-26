@@ -5,7 +5,6 @@ import time
 import uuid
 from datetime import UTC, datetime, timedelta
 
-import pytesseract
 from PIL import Image, ImageEnhance, ImageOps
 from sqlalchemy import delete, select, update
 from sqlalchemy.orm import Session
@@ -27,6 +26,8 @@ def _open_source(data: bytes, mime_type: str):
 
 
 def _ocr_page(page) -> tuple[str, float, int, int]:
+    import pytesseract
+
     pixmap = page.get_pixmap(dpi=200, alpha=False)
     image = Image.open(io.BytesIO(pixmap.tobytes("png"))).convert("L")
     image = ImageOps.exif_transpose(image)
