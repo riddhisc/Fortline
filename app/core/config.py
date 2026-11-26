@@ -32,6 +32,13 @@ class Settings(BaseSettings):
     worker_poll_seconds: float = 1.0
     worker_stage_timeout_seconds: int = 120
 
+    # Portline Parent System Integration
+    portline_base_url: str = "http://localhost:8080"
+    portline_api_key: str = "portline-dev-key"
+    portline_to_fortline_secret: str = "secret-portline-to-fortline-webhook-32b"
+    fortline_to_portline_secret: str = "secret-fortline-to-portline-webhook-32b"
+    fortline_public_url: str = "http://localhost:8000"
+
     @property
     def cors_origin_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]

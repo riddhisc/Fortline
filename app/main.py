@@ -6,6 +6,7 @@ from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
 
+from app.api.v1.portline_webhook import router as portline_webhook_router
 from app.api.v1.router import router
 from app.auth.router import router as auth_router
 from app.core.config import get_settings
@@ -59,6 +60,7 @@ app.add_middleware(
     allow_methods=["*"],
     allow_headers=["*"],
 )
+app.include_router(portline_webhook_router)
 app.include_router(auth_router)
 app.include_router(router, dependencies=[Depends(current_user)])
 
