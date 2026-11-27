@@ -42,7 +42,7 @@ def make_signed_headers(
     if corrupt_sig:
         sig = "0" * 64
 
-    actual_key = api_key if api_key is not None else (get_settings().portline_api_key or "outbound")
+    actual_key = api_key if api_key is not None else (get_settings().portline_inbound_api_key or "portline-dev-key")
     headers = {
         "Content-Type": "application/json",
         "X-Api-Key": actual_key,
@@ -78,7 +78,7 @@ def test_webhook_rejects_missing_signature(client):
     res = client.post(
         "/api/integrations/portline/events",
         json=payload,
-        headers={"X-Api-Key": settings.portline_api_key or "outbound"},
+        headers={"X-Api-Key": settings.portline_inbound_api_key or "portline-dev-key"},
     )
     assert res.status_code == 401
     assert "signature" in res.text.lower()

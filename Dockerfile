@@ -7,6 +7,7 @@ RUN apt-get update \
     && pip install --no-cache-dir uv
 COPY pyproject.toml README.md ./
 COPY app ./app
+COPY contracts ./contracts
 COPY data ./data
 COPY alembic ./alembic
 COPY alembic.ini ./

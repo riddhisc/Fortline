@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import hmac
 import json
 from typing import Annotated
 
@@ -41,17 +42,18 @@ async def receive_portline_event(
     """Accept, cryptographically verify, validate and ingest Portline events."""
     settings = get_settings()
 
-    # 1. API key verification if configured
-    if not x_api_key:
+    # 1. API key verification - Fail closed
+    inbound_key = settings.portline_inbound_api_key.strip() if settings.portline_inbound_api_key else ""
+    if not inbound_key:
         raise AppError(
-            code="missing_api_key",
-            message="Missing X-Api-Key header",
+            code="inbound_auth_unconfigured",
+            message="Inbound Portline API key authentication is not configured",
             status=401,
         )
-    if settings.portline_api_key and x_api_key != settings.portline_api_key:
+    if not x_api_key or not hmac.compare_digest(x_api_key.strip(), inbound_key):
         raise AppError(
             code="invalid_api_key",
-            message="Invalid X-Api-Key header",
+            message="Invalid or missing X-Api-Key header",
             status=401,
         )
 

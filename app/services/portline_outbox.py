@@ -122,6 +122,7 @@ def dispatch_outbox_events(
 
     for ev in events:
         started_at = utcnow()
+        ev.attempts += 1
         try:
             client.post_event(ev.payload, idempotency_key=str(ev.event_id))
             ev.status = "delivered"
@@ -135,7 +136,7 @@ def dispatch_outbox_events(
                     connector="portline_outbound",
                     batch_id=batch_id,
                     shipment_reference=ev.job_ref,
-                    attempt_no=ev.attempts + 1,
+                    attempt_no=ev.attempts,
                     status="success",
                     http_status=200,
                     last_success_at=utcnow(),
@@ -144,7 +145,6 @@ def dispatch_outbox_events(
             )
 
         except Exception as exc:
-            ev.attempts += 1
             ev.last_error = str(exc)
             logger.warning(
                 "Outbox dispatch failed for %s (%s, attempt %d): %s",

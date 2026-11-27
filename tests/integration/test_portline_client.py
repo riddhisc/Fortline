@@ -201,6 +201,65 @@ def test_outbox_dead_letter_and_replay(db_session):
     ev_replayed = replay_outbox_event(db_session, event_id=event_id, client=mock_success_client)
     assert ev_replayed.status == "delivered"
     assert ev_replayed.sent_at is not None
+    assert ev_replayed.attempts == 1  # Reset to 0 on replay, then incremented to 1 on attempt
+
+
+def test_outbox_successful_dispatch_increments_attempts(db_session):
+    job_ref = "JOB-2026-000504"
+    event_id = uuid.uuid4()
+
+    enqueue_outbound_event(
+        db_session,
+        job_ref=job_ref,
+        event_type="document.approved",
+        data={
+            "job_ref": job_ref,
+            "document_id": "DOC-99",
+            "document_type": "shipping_bill",
+            "approved_by": "Compliance Manager",
+            "approved_at": "2026-11-27T12:00:00Z",
+        },
+        event_id=event_id,
+    )
+    db_session.commit()
+
+    # Pre-condition: attempts starts at 0
+    row_init = db_session.scalar(select(OutboxEvent).where(OutboxEvent.event_id == event_id))
+    assert row_init.attempts == 0
+    assert row_init.status == "pending"
+
+    mock_client = MagicMock()
+    mock_client.post_event.return_value = {"status": "processed"}
+
+    count = dispatch_outbox_events(db_session, client=mock_client, limit=1)
+    assert count == 1
+
+    db_session.expire_all()
+    row_done = db_session.scalar(select(OutboxEvent).where(OutboxEvent.event_id == event_id))
+    assert row_done.status == "delivered"
+    assert row_done.attempts == 1  # Incremented to 1 on success!
+
+
+def test_portline_worker_loop_execution():
+    import asyncio
+    from app.main import _portline_worker_loop
+
+    stop_event = asyncio.Event()
+
+    async def _runner():
+        mock_settings = MagicMock()
+        mock_settings.outbox_poll_interval_seconds = 0.01
+        mock_settings.poll_repair_interval_seconds = 60.0
+
+        with patch("app.main.get_settings", return_value=mock_settings), \
+             patch("app.services.portline_outbox.dispatch_outbox_events") as mock_dispatch:
+            task = asyncio.create_task(_portline_worker_loop(stop_event))
+            await asyncio.sleep(0.05)
+            stop_event.set()
+            await task
+            assert mock_dispatch.called
+
+    asyncio.run(_runner())
 
 
 def test_poll_repair_after_portline_down(db_session):

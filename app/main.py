@@ -1,3 +1,5 @@
+import asyncio
+import logging
 import time
 import uuid
 from contextlib import asynccontextmanager
@@ -44,10 +46,62 @@ def init_db() -> None:
         session.close()
 
 
+async def _portline_worker_loop(stop_event: asyncio.Event) -> None:
+    """Background loop that dispatches pending outbox events and repairs unpolled updates."""
+    from app.services.portline_client import PortlineClient
+    from app.services.portline_outbox import dispatch_outbox_events, poll_repair_portline_jobs
+
+    logger = logging.getLogger("nexus.portline.worker")
+    settings = get_settings()
+    outbox_interval = max(0.5, float(settings.outbox_poll_interval_seconds))
+    poll_interval = max(5.0, float(settings.poll_repair_interval_seconds))
+
+    last_poll_time = 0.0
+    client = PortlineClient()
+
+    while not stop_event.is_set():
+        session_factory = get_session_factory()
+        # 1. Dispatch outbox
+        try:
+            with session_factory() as session:
+                dispatch_outbox_events(session, client=client)
+        except Exception as exc:
+            logger.warning("Background outbox dispatch error: %s", exc)
+
+        # 2. Poll repair if due
+        now = time.monotonic()
+        if now - last_poll_time >= poll_interval:
+            try:
+                with session_factory() as session:
+                    poll_repair_portline_jobs(session, client=client)
+                last_poll_time = now
+            except Exception as exc:
+                logger.warning("Background poll repair error: %s", exc)
+
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=outbox_interval)
+        except asyncio.TimeoutError:
+            pass
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
+    settings = get_settings()
+    worker_task = None
+    stop_event = asyncio.Event()
+
+    if settings.enable_portline_worker:
+        worker_task = asyncio.create_task(_portline_worker_loop(stop_event))
+
     yield
+
+    if worker_task:
+        stop_event.set()
+        try:
+            await asyncio.wait_for(worker_task, timeout=5.0)
+        except (asyncio.TimeoutError, asyncio.CancelledError):
+            worker_task.cancel()
 
 
 app = FastAPI(title="NEXUS AI", version="0.1.0", lifespan=lifespan,

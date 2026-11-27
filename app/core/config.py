@@ -34,10 +34,14 @@ class Settings(BaseSettings):
 
     # Portline Parent System Integration
     portline_base_url: str = "http://localhost:8080"
-    portline_api_key: str = "portline-dev-key"
+    portline_api_key: str = "portline-dev-key"  # What Fortline presents to Portline
+    portline_inbound_api_key: str = "portline-dev-key"  # What Portline presents to Fortline
     portline_to_fortline_secret: str = "secret-portline-to-fortline-webhook-32b"
     fortline_to_portline_secret: str = "secret-fortline-to-portline-webhook-32b"
     fortline_public_url: str = "http://localhost:8000"
+    enable_portline_worker: bool = False
+    outbox_poll_interval_seconds: float = 2.0
+    poll_repair_interval_seconds: float = 60.0
 
     @property
     def cors_origin_list(self) -> list[str]:
