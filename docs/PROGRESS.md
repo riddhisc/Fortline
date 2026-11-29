@@ -41,6 +41,9 @@
   - Added the `/journey` shipment-detail view with source badges, ordered multimodal legs, last-event times rendered in IST, loading/empty/error states, and the exact stack start command on Portline failures.
 - [/] **Step 7: Scenario Runner & Stack Scripts** (Commit `e15577d`)
   - Added real-Portline scenario runner for happy export, late truck, import pickup, and customs hold; added webhook fault injector, combined dev-stack scripts, and root `.dockerignore`. Admin UI buttons and the full `sahyadri` scenario remain next.
-- [ ] **Step 8: Final Verification & Audit**
+- [/] **Step 8: Regression & Final Verification**
+  - Step A completed: migration `006_portline_jobs_name` separates the Portline table as `portline_jobs` and preserves the legacy document queue as `document_jobs`.
+  - The document worker now logs startup/claim failures loudly and records a heartbeat exposed by `/health` and `/ready`.
+  - Docker evidence: `nexus_fde-worker-1 Up`; sample Intake document transitioned from `uploaded / parse queued` to `parsed / parse succeeded`.
 
-NEXT STEP: add admin scenario/fault-injector controls and the Portline settings connection panel; then add the combined stack/demo runner.
+NEXT STEP: prove the Sahyadri scenario, reverse event delivery, and fail-closed webhook facts in Step B.

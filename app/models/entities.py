@@ -527,7 +527,7 @@ DocumentJob = Job
 
 
 class PortlineJob(Base, TimestampMixin):
-    __tablename__ = "jobs"
+    __tablename__ = "portline_jobs"
     __table_args__ = (
         CheckConstraint("kind IN ('export', 'import')", name="ck_jobs_kind"),
     )
@@ -549,7 +549,7 @@ class Leg(Base, TimestampMixin):
     )
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("jobs.id", ondelete="CASCADE"), index=True)
+    job_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("portline_jobs.id", ondelete="CASCADE"), index=True)
     seq: Mapped[int] = mapped_column(Integer)
     mode: Mapped[str] = mapped_column(String(16))
     from_node: Mapped[str] = mapped_column(String(120))

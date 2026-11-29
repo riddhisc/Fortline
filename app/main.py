@@ -46,6 +46,23 @@ def init_db() -> None:
         session.close()
 
 
+def document_worker_status() -> dict:
+    from datetime import UTC, datetime
+    from sqlalchemy import text
+
+    session = get_session_factory()()
+    try:
+        row = session.execute(text("SELECT status, message, updated_at FROM worker_heartbeats WHERE worker_name = 'document'" )).first()
+        if row is None:
+            return {"status": "unknown", "message": "No document worker heartbeat recorded.", "updated_at": None}
+        age = (datetime.now(UTC) - row.updated_at).total_seconds() if row.updated_at else None
+        return {"status": row.status if age is None or age < 30 else "stale", "message": row.message, "updated_at": row.updated_at.isoformat() if row.updated_at else None}
+    except Exception as exc:
+        return {"status": "error", "message": f"Unable to read document worker state: {exc}", "updated_at": None}
+    finally:
+        session.close()
+
+
 async def _portline_worker_loop(stop_event: asyncio.Event) -> None:
     """Background loop that dispatches pending outbox events and repairs unpolled updates."""
     from app.services.portline_client import PortlineClient
@@ -144,7 +161,7 @@ def root(_user=Depends(current_user)) -> dict:
 
 @app.get("/health", include_in_schema=False)
 def public_health() -> dict:
-    return {"status": "ok"}
+    return {"status": "ok", "document_worker": document_worker_status()}
 
 
 @app.get("/ready", include_in_schema=False)
@@ -154,6 +171,7 @@ def public_ready() -> dict:
         from sqlalchemy import text
 
         session.execute(text("select 1"))
-        return {"status": "ready", "database": "ok"}
+        worker = document_worker_status()
+        return {"status": "ready", "database": "ok", "document_worker": worker}
     finally:
         session.close()
