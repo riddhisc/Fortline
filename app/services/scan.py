@@ -7,9 +7,19 @@ from datetime import UTC, date, datetime
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
-from app.models.entities import ExceptionEvent, InboundEvent, Invoice, PackingList, PortlineJob, RoadLegSnapshot, RuleConfig, Shipment, ShipmentException
-from app.rules.engine import evaluate
+from app.models.entities import (
+    ExceptionEvent,
+    InboundEvent,
+    Invoice,
+    PackingList,
+    PortlineJob,
+    RoadLegSnapshot,
+    RuleConfig,
+    Shipment,
+    ShipmentException,
+)
 from app.rules.cross_system import CrossSystemView, evaluate_cross_system
+from app.rules.engine import evaluate
 from app.rules.types import EventView, Finding, LineView, ShipmentView
 from app.services.audit import write_audit
 from app.services.settings_store import rule_config_map, settings_map

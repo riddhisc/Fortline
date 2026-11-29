@@ -1,7 +1,7 @@
 """Deterministic rules that compare Fortline shipment data with Portline road data."""
 
 from dataclasses import dataclass
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from typing import Any
 
 
@@ -48,21 +48,24 @@ def evaluate_cross_system(view: CrossSystemView, params: dict[str, float]) -> li
 
     buffer_h = params.get("cutoff_buffer_hours", 4.0)
     if view.gate_cutoff_at and view.road_eta_at_port:
-        cutoff = _utc(view.gate_cutoff_at); eta = _utc(view.road_eta_at_port)
-        if eta and cutoff and eta > cutoff - __import__("datetime").timedelta(hours=buffer_h):
+        cutoff = _utc(view.gate_cutoff_at)
+        eta = _utc(view.road_eta_at_port)
+        if eta and cutoff and eta > cutoff - timedelta(hours=buffer_h):
             add("cutoff_risk", "Escalate the road leg and confirm a recovery truck before gate cut-off.", {
                 "fortline": {"gate_cutoff_at": cutoff.isoformat()}, "portline": {"road_eta_at_port": eta.isoformat()}})
 
     vessel_h = params.get("vessel_impact_hours", 12.0)
     if view.road_delayed and view.vessel_etd:
-        etd = _utc(view.vessel_etd); hours = (etd - now).total_seconds() / 3600 if etd else 999999
+        etd = _utc(view.vessel_etd)
+        hours = (etd - now).total_seconds() / 3600 if etd else 999999
         if 0 <= hours <= vessel_h:
             add("road_delay_vessel_impact", "Notify the carrier and vessel planner; prioritize the road handoff.", {
                 "fortline": {"vessel_etd": etd.isoformat(), "hours_to_sailing": hours}, "portline": {"road_delayed": True}})
 
     free_days = params.get("free_days_warning_days", 2.0)
     if view.free_days_end and not view.pickup_assigned:
-        end = _utc(view.free_days_end); days = (end - now).total_seconds() / 86400 if end else 999999
+        end = _utc(view.free_days_end)
+        days = (end - now).total_seconds() / 86400 if end else 999999
         if 0 <= days <= free_days:
             add("free_days_pickup_gap", "Request an available Portline truck and release the container for pickup.", {
                 "fortline": {"free_days_end": end.isoformat(), "days_remaining": days}, "portline": {"pickup_assigned": False}})
@@ -85,14 +88,14 @@ def evaluate_cross_system(view: CrossSystemView, params: dict[str, float]) -> li
     handoff_h = params.get("handoff_grace_hours", 4.0)
     if view.planned_handoff_at and not view.handoff_event_at:
         planned = _utc(view.planned_handoff_at)
-        if planned and now > planned + __import__("datetime").timedelta(hours=handoff_h):
+        if planned and now > planned + timedelta(hours=handoff_h):
             add("handoff_stalled", "Contact the road carrier and confirm the missing handoff event.", {
                 "fortline": {"planned_handoff_at": planned.isoformat()}, "portline": {"handoff_event_received": False}})
 
     pod_days = params.get("pod_missing_days", 1.0)
     if view.delivery_completed_at and not view.pod_uploaded_at:
         completed = _utc(view.delivery_completed_at)
-        if completed and now > completed + __import__("datetime").timedelta(days=pod_days):
+        if completed and now > completed + timedelta(days=pod_days):
             add("pod_missing", "Request the proof of delivery from the transporter and attach it to the shipment.", {
                 "fortline": {"pod_required_after": completed.isoformat()}, "portline": {"delivery_completed_at": completed.isoformat(), "pod_uploaded": False}})
     return findings

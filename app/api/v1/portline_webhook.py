@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.security import current_user
 from app.db.session import get_db
 from app.services.portline_webhook import (
     process_inbound_portline_event,
@@ -18,7 +19,6 @@ from app.services.portline_webhook import (
     validate_idempotency_key,
     verify_hmac_signature,
 )
-from app.core.security import current_user
 
 router = APIRouter(tags=["Portline Integrations"])
 
@@ -34,6 +34,7 @@ def job_journey(job_ref: str, session: Session = Depends(get_db), _user=Depends(
 @router.get("/api/v1/integrations/portline/status", include_in_schema=False)
 def portline_status(session: Session = Depends(get_db), _user=Depends(current_user)) -> dict:
     from sqlalchemy import func, select
+
     from app.models.entities import OutboxEvent
     from app.services.portline_client import PortlineClient
 
@@ -132,6 +133,7 @@ def list_outbox_events(
     limit: int = 50,
 ) -> list[dict]:
     from sqlalchemy import select
+
     from app.models.entities import OutboxEvent
 
     query = select(OutboxEvent).order_by(OutboxEvent.created_at.desc()).limit(limit)
@@ -166,6 +168,7 @@ def replay_outbox(
     session: Session = Depends(get_db),
 ) -> dict:
     import uuid
+
     from app.services.portline_outbox import replay_outbox_event
 
     try:
