@@ -47,3 +47,9 @@
   - Docker evidence: `nexus_fde-worker-1 Up`; sample Intake document transitioned from `uploaded / parse queued` to `parsed / parse succeeded`.
 
 NEXT STEP: prove the Sahyadri scenario, reverse event delivery, and fail-closed webhook facts in Step B.
+
+## Step B evidence (2026-11-29)
+- Fortline received the real Portline event stream: `job.created` (3), `truck.assigned` (1), and `truck.departed_pickup` (1), all `processed`; projections exist in `portline_jobs`, `legs`, and `road_leg_snapshot`.
+- Reverse direction verified for `JOB-2026-000047`: Fortline outbox `shipment.held` is `delivered`, `attempts=1`, empty error; Portline `inbound_events` records the same event as `processed`.
+- Fail-closed webhook verified inside the API container: empty inbound configuration returns HTTP 401 `inbound_auth_unconfigured`, including when the obsolete `outbound` value is presented.
+- Sahyadri scenario is blocked by a Portline-side database error during its public `POST /api/jobs`: `StringDataRightTruncation`, default `truck_type='Container truck'` into `varchar(16)`. Portline was not edited, per scope.
