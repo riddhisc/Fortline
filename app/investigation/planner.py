@@ -51,6 +51,11 @@ def plan_question(question: str, today: date) -> dict:
     port = _port(text)
     calls: list[tuple[str, dict]] = []
     ref = re.search(r"shp-\d+", q, re.I)
+    job = re.search(r"job-\d{4}-\d{6}", q, re.I)
+    if job:
+        job_ref = job.group(0).upper()
+        calls.append(("get_job_journey", {"job_ref": job_ref}))
+        calls.append(("get_road_leg", {"job_ref": job_ref}))
     if ref:
         shipment_ref = ref.group(0).upper()
         calls.append(("shipment_timeline", {"shipment_ref": shipment_ref}))

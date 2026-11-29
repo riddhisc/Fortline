@@ -5,7 +5,9 @@ from datetime import date, datetime, timedelta
 from sqlalchemy import select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.errors import AppError
 from app.models.entities import Invoice, PackingList, Shipment, ShipmentException
+from app.services.journey import get_job_journey
 from app.services.settings_store import settings_map
 
 ARRIVED = {"arrived", "arrival", "delivered"}
@@ -235,6 +237,22 @@ def shipment_document_check(session: Session, args: dict, today: date) -> list[d
     ]
 
 
+def get_job_journey_tool(session: Session, args: dict, today: date) -> list[dict]:
+    job_ref = (args.get("job_ref") or "").upper()
+    try:
+        return [get_job_journey(session, job_ref)]
+    except AppError:
+        return []
+
+
+def get_road_leg(session: Session, args: dict, today: date) -> list[dict]:
+    journey = get_job_journey_tool(session, args, today)
+    if not journey:
+        return []
+    row = journey[0]
+    return [{"job_ref": row["job_ref"], "source": "portline", "road_leg_snapshot": row["road_leg_snapshot"], "legs": [leg for leg in row["legs"] if leg["mode"] == "road"]}]
+
+
 TOOLS = {
     "delays_by_port": delays_by_port,
     "delays_by_carrier": delays_by_carrier,
@@ -244,6 +262,8 @@ TOOLS = {
     "open_exceptions_summary": open_exceptions_summary,
     "shipment_timeline": shipment_timeline,
     "shipment_document_check": shipment_document_check,
+    "get_job_journey": get_job_journey_tool,
+    "get_road_leg": get_road_leg,
 }
 
 TOOL_DOCS = [
@@ -255,4 +275,6 @@ TOOL_DOCS = [
     {"name": "repeat_offenders", "description": "Who keeps appearing in exceptions?", "parameters": ["entity", "window_days"]},
     {"name": "shipment_timeline", "description": "What happened to one shipment?", "parameters": ["shipment_ref"]},
     {"name": "shipment_document_check", "description": "Do one shipment's documents agree?", "parameters": ["shipment_ref"]},
+    {"name": "get_job_journey", "description": "Show the ordered road, rail, and ocean journey for a Portline job.", "parameters": ["job_ref"]},
+    {"name": "get_road_leg", "description": "Show the authoritative Portline road leg and latest snapshot.", "parameters": ["job_ref"]},
 ]
