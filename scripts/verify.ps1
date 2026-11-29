@@ -28,7 +28,7 @@ Run-Step "Ruff" { & $Python -m ruff check app tests }
 Run-Step "Backend tests" { & $Python -m pytest -q --disable-warnings }
 Run-Step "Contract tests" { & $Python -m pytest -q tests\contract --disable-warnings }
 if (Test-Path (Join-Path $Root "frontend\package.json")) {
-    Run-Step "Frontend build" { Push-Location (Join-Path $Root "frontend"); npm run build; $code=$LASTEXITCODE; Pop-Location; exit $code }
+    Run-Step "Frontend build" { Push-Location (Join-Path $Root "frontend"); npm run build; $code=$LASTEXITCODE; Pop-Location; if ($code -ne 0) { throw "Frontend build failed with exit code $code" } }
 }
 Add-Content $Report "## Summary`n"
 if ($Failures -eq 0) { Add-Content $Report "Status: PASS" } else { Add-Content $Report "Status: FAIL ($Failures step(s))" }

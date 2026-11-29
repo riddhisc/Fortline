@@ -157,6 +157,49 @@ Confirmed is green with a check and the word Confirmed. Hypothesis is amber with
 
 ## Tests
 
+### How Fortline and Portline fit together
+
+Fortline is the shipment intelligence and exception workspace. Portline is the operational road/fleet system. Fortline receives real Portline job and truck events through the signed webhook, projects them into `portline_jobs`, `legs`, and `road_leg_snapshot`, and sends validated outbound events through its transactional outbox. Customs, vessel positions, and deterministic demo evidence are simulated; job creation, truck assignment, event delivery, signatures, and outbox delivery use Portline's API.
+
+Outbound events are emitted as follows:
+
+| Fortline action | Event |
+|---|---|
+| Customs cleared | `shipment.customs_cleared` |
+| Container released | `container.released` |
+| Shipment held | `shipment.held` |
+| Vessel departure recorded | `vessel.departed` |
+| Cutoff risk opened | `cutoff.at_risk` |
+| Free days warning | `free_days.running_out` |
+| Exception opened/resolved | `exception.opened` / `exception.resolved` |
+| Document approved | `document.approved` |
+
+```mermaid
+sequenceDiagram
+  participant F as Fortline
+  participant O as Fortline outbox
+  participant P as Portline API
+  participant W as Fortline webhook
+  F->>O: commit shipment.held
+  O->>P: signed POST /api/integrations/fortline/events
+  P-->>O: 200 processed
+  P-->>W: signed job/truck event
+  W->>F: verify raw body, key, timestamp, schema
+```
+
+```mermaid
+sequenceDiagram
+  participant P as Portline API
+  participant W as Fortline webhook
+  participant F as Fortline scan
+  P->>W: job.created / truck.assigned
+  W->>F: persist inbound event and road snapshot
+  F->>F: evaluate eight cross-system rules
+  F-->>F: show exception evidence and suggested action
+```
+
+The Windows entrypoint is `powershell -ExecutionPolicy Bypass -File scripts\dev-stack.ps1`; the demo is `powershell -ExecutionPolicy Bypass -File scripts\demo-run.ps1`. Secrets stay in `.env` and are never printed.
+
 ### Running tests from a fresh Command Prompt (Windows cmd.exe):
 1. Navigate to the project folder:
    ```cmd

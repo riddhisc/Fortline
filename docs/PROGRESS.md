@@ -46,7 +46,7 @@
   - The document worker now logs startup/claim failures loudly and records a heartbeat exposed by `/health` and `/ready`.
   - Docker evidence: `nexus_fde-worker-1 Up`; sample Intake document transitioned from `uploaded / parse queued` to `parsed / parse succeeded`.
 
-NEXT STEP: prove the Sahyadri scenario, reverse event delivery, and fail-closed webhook facts in Step B.
+NEXT STEP: PRODUCT FEATURES COMPLETE; LAST COMPLETE; NEXT: maintenance / future phases.
 
 ## Step B evidence (2026-11-29)
 - Fortline received the real Portline event stream: `job.created` (3), `truck.assigned` (1), and `truck.departed_pickup` (1), all `processed`; projections exist in `portline_jobs`, `legs`, and `road_leg_snapshot`.
@@ -65,7 +65,7 @@ NEXT STEP: prove the Sahyadri scenario, reverse event delivery, and fail-closed 
 - `scripts/dev-stack.ps1` now starts the combined stack and waits for Fortline `/health` and `/ready` plus Portline `/health`.
 - `scripts/demo-run.ps1` starts the stack, calls all four admin scenario endpoints, prints real failures, URLs, and the click checklist.
 - Combined-stack evidence: all seven services `Up`; Fortline `/health` reports document worker `running`; Portline `/health` returns `{"status":"ok"}`; frontend returns HTTP 200.
-- Earlier demo limitation: before the Portline rebuild, all four scenario calls returned HTTP 502 because Portline's public job creation hit its `varchar(16)`/`Container truck` database mismatch. The rebuilt Portline path is now passing.
+- Earlier demo limitation: before the Portline rebuild, all four scenario calls returned HTTP 502 because Portline's public job creation hit its `varchar(16)`/`Container truck` database mismatch. The rebuilt Portline path is now passing; all four scenarios returned HTTP 200 with `created_through: portline_public_api` and `advanced: true`.
 
 ## Sahyadri scenario evidence (2026-11-30)
 | Portline job | Rule fired | Evidence summary |

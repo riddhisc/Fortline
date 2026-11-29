@@ -29,13 +29,23 @@ from app.services.portline_outbox import (
 
 
 @pytest.fixture
-def db_session():
+def db_session(tmp_path, monkeypatch):
+    import app.models.entities  # noqa: F401
+    from app.db.base import Base
+    from app.db.session import get_engine, reset_engine
+
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'portline_client.db').as_posix()}")
+    get_settings.cache_clear()
+    reset_engine()
+    Base.metadata.create_all(get_engine())
     factory = get_session_factory()
     session = factory()
     try:
         yield session
     finally:
         session.close()
+        reset_engine()
+        get_settings.cache_clear()
 
 
 def test_portline_client_request_signing():

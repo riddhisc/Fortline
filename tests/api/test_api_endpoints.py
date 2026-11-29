@@ -8,11 +8,14 @@ import pytest
 def test_public_health_and_ready(client):
     res_health = client.get("/health")
     assert res_health.status_code == 200
-    assert res_health.json() == {"status": "ok"}
+    assert res_health.json()["status"] == "ok"
+    assert res_health.json()["document_worker"]["status"] in {"unknown", "running", "stale"}
 
     res_ready = client.get("/ready")
     assert res_ready.status_code == 200
-    assert res_ready.json() == {"status": "ready", "database": "ok"}
+    assert res_ready.json()["status"] == "ready"
+    assert res_ready.json()["database"] == "ok"
+    assert "document_worker" in res_ready.json()
 
 
 def test_auth_login_success_and_invalid(client):

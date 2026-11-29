@@ -17,7 +17,8 @@ def test_schema_has_portline_tables_and_columns():
     inspector = inspect(engine)
     tables = inspector.get_table_names()
 
-    assert "jobs" in tables
+    assert "portline_jobs" in tables
+    assert "document_jobs" in tables
     assert "legs" in tables
     assert "road_leg_snapshot" in tables
     assert "outbox_events" in tables
