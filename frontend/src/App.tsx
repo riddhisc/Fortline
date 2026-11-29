@@ -1,6 +1,6 @@
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Activity, AlertTriangle, ArrowUpRight, Bot, Boxes, FileText, LayoutDashboard, PlugZap, Settings2, ShieldCheck } from "lucide-react";
+import { Activity, AlertTriangle, ArrowUpRight, Bot, Boxes, FileText, LayoutDashboard, PlugZap, Route as RouteIcon, Settings2, ShieldCheck } from "lucide-react";
 import { api } from "./api";
 import { ApprovalsPage } from "./pages/Approvals";
 import { AskPage } from "./pages/Ask";
@@ -9,6 +9,7 @@ import { ExceptionsPage } from "./pages/Exceptions";
 import { ImplementationPage } from "./pages/Implementation";
 import { IntakePage } from "./pages/Intake";
 import { IntegrationPage } from "./pages/Integration";
+import { JourneyPage } from "./pages/Journey";
 import { SettingsPage } from "./pages/Settings";
 import { DocumentsPage } from "./pages/Documents";
 
@@ -20,6 +21,7 @@ const links = [
   ["/documents", "Documents", FileText],
   ["/implementation", "Implementation", Boxes],
   ["/integrations", "Integrations", PlugZap],
+  ["/journey", "Journey", RouteIcon],
   ["/settings", "Settings", Settings2],
   ["/intake", "Intake", Activity],
 ] as const;
@@ -115,6 +117,7 @@ export function App() {
             <Route path="/approvals" element={<ApprovalsPage />} />
             <Route path="/implementation" element={<ImplementationPage />} />
             <Route path="/integrations" element={<IntegrationPage />} />
+            <Route path="/journey" element={<JourneyPage />} />
             <Route path="/integration" element={<Navigate to="/integrations" replace />} />
             <Route path="/settings" element={<SettingsPage />} />
             <Route path="/rules" element={<Navigate to="/settings" replace />} />

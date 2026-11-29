@@ -73,6 +73,7 @@ export const api = {
     request<ImpactPreview>("/rule-settings/impact", { method: "POST", body: JSON.stringify({ settings }) }),
   healthRuns: () => request<HealthSnapshot>("/integrations/health"),
   portlineStatus: () => request<PortlineStatus>("/integrations/portline/status"),
+  journey: (jobRef: string) => request<Journey>(`/jobs/${encodeURIComponent(jobRef)}/journey`),
   getMode: () => request<{ mode: string; break_it: boolean }>("/integration/mode"),
   setMode: (payload: { break_it?: boolean; mode?: string }) =>
     request<{ mode: string; break_it: boolean }>("/integration/mode", {
@@ -148,6 +149,25 @@ export type ExceptionRow = {
   summary?: string;
   version: number;
   assigned_to?: string | null;
+};
+
+export type Journey = {
+  job_ref: string;
+  legs: Array<{
+    seq: number;
+    mode: string;
+    from_node: string;
+    to_node: string;
+    status: string;
+    source_system: string;
+    planned_start?: string | null;
+    planned_end?: string | null;
+    actual_start?: string | null;
+    actual_end?: string | null;
+    last_event_time?: string | null;
+  }>;
+  road_snapshot?: Record<string, unknown> | null;
+  inbound_events?: Array<{ event_type: string; occurred_at: string }>;
 };
 
 export type ExceptionEvent = { id: string; event_type: string; body: string; payload: Record<string, unknown>; created_at: string };
