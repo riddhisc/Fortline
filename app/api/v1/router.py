@@ -587,6 +587,7 @@ def list_exceptions(
     rule_code: str | None = None,
     shipment: UUID | None = None,
     assignee: UUID | None = None,
+    cross_system: bool = False,
     page: int = Query(default=1, ge=1),
     page_size: int | None = Query(default=None, ge=1, le=500),
 ) -> list[dict]:
@@ -606,6 +607,12 @@ def list_exceptions(
         stmt = stmt.where(ShipmentException.shipment_id == shipment)
     if assignee:
         stmt = stmt.where(ShipmentException.assigned_to == assignee)
+    if cross_system:
+        stmt = stmt.where(ShipmentException.rule_code.in_([
+            "cutoff_risk", "road_delay_vessel_impact", "free_days_pickup_gap",
+            "hold_blocks_dispatch", "weight_mismatch_cross_doc", "container_mismatch",
+            "handoff_stalled", "pod_missing",
+        ]))
     if page_size is not None:
         stmt = stmt.offset((page - 1) * page_size).limit(page_size)
     rows = session.scalars(stmt).all()

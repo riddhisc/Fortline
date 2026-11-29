@@ -142,7 +142,7 @@ export type ExceptionRow = {
   rule_code: string;
   severity: string;
   status: string;
-  evidence: { count?: number; items?: Record<string, unknown>[] };
+  evidence: { count?: number; items?: Record<string, unknown>[]; fortline?: Record<string, unknown>; portline?: Record<string, unknown> };
   detected_at: string;
   canonical_rule_code?: string;
   title?: string;

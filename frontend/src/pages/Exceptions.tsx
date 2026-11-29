@@ -8,12 +8,13 @@ export function ExceptionsPage() {
   const [severity, setSeverity] = useState("");
   const [rule, setRule] = useState("");
   const [status, setStatus] = useState("open");
+  const [crossSystem, setCrossSystem] = useState(false);
   const [comment, setComment] = useState("");
   const [selected, setSelected] = useState<ExceptionRow | null>(null);
   const queryClient = useQueryClient();
   const query = useQuery({
-    queryKey: ["exceptions", severity, rule, status],
-    queryFn: () => api.exceptions(`?status=${status}${severity ? `&severity=${severity}` : ""}${rule ? `&rule_code=${rule}` : ""}`),
+    queryKey: ["exceptions", severity, rule, status, crossSystem],
+    queryFn: () => api.exceptions(`?status=${status}${severity ? `&severity=${severity}` : ""}${rule ? `&rule_code=${rule}` : ""}${crossSystem ? "&cross_system=true" : ""}`),
   });
   const stats = useQuery({ queryKey: ["exception-stats"], queryFn: api.exceptionStats });
   const events = useQuery({ queryKey: ["exception-events", selected?.id], queryFn: () => api.exceptionEvents(selected!.id), enabled: Boolean(selected) });
@@ -36,6 +37,7 @@ export function ExceptionsPage() {
           <option value="low">Low</option>
         </select>
         <input className="rounded-md border bg-white px-2 py-1 text-sm" placeholder="Rule code" value={rule} onChange={(event) => setRule(event.target.value)} aria-label="Rule code" />
+        <label className="flex items-center gap-2 rounded-md border bg-white px-2 py-1 text-sm"><input type="checkbox" checked={crossSystem} onChange={(event) => setCrossSystem(event.target.checked)} /> Cross-system</label>
         <span className="rounded-md bg-slate-100 px-2 py-1 text-xs text-slate-600">Total: {stats.data?.total ?? "—"}</span>
       </div>
       {query.isLoading && <p className="mt-6 text-sm text-slate-500">Loading exceptions…</p>}
@@ -77,7 +79,8 @@ export function ExceptionsPage() {
                 <button className="rounded border px-2 py-1 text-xs" onClick={() => update.mutate("resolved")}>Resolve</button>
                 <button className="rounded border px-2 py-1 text-xs" onClick={() => update.mutate("dismissed")}>Dismiss</button>
               </div>
-              <pre className="mt-3 max-h-96 overflow-auto rounded-md bg-slate-950 p-3 text-xs text-slate-100">{JSON.stringify(selected.evidence, null, 2)}</pre>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2"><Evidence title="Fortline evidence" value={selected.evidence?.fortline} /><Evidence title="Portline evidence" value={selected.evidence?.portline} /></div>
+              <pre className="mt-3 max-h-48 overflow-auto rounded-md bg-slate-950 p-3 text-xs text-slate-100">{JSON.stringify(selected.evidence, null, 2)}</pre>
               <div className="mt-3 border-t pt-3">
                 <p className="text-xs font-semibold uppercase text-slate-500">Timeline</p>
                 <ul className="mt-2 space-y-1 text-xs text-slate-600">{(events.data || []).map((event) => <li key={event.id}><span className="font-semibold">{event.event_type}</span> — {event.body}</li>)}</ul>
@@ -91,6 +94,10 @@ export function ExceptionsPage() {
       </div>
     </div>
   );
+}
+
+function Evidence({ title, value }: { title: string; value: unknown }) {
+  return <div className="rounded-md border border-slate-200 bg-slate-50 p-2"><p className="text-[10px] font-semibold uppercase tracking-wide text-slate-500">{title}</p><pre className="mt-1 max-h-32 overflow-auto whitespace-pre-wrap text-[11px] text-slate-700">{value ? JSON.stringify(value, null, 2) : "No evidence recorded"}</pre></div>;
 }
 
 function Severity({ value }: { value: string }) {
