@@ -73,6 +73,7 @@ export const api = {
     request<ImpactPreview>("/rule-settings/impact", { method: "POST", body: JSON.stringify({ settings }) }),
   healthRuns: () => request<HealthSnapshot>("/integrations/health"),
   portlineStatus: () => request<PortlineStatus>("/integrations/portline/status"),
+  runScenario: (scenario: string) => request<{ scenario: string; job_ref: string; created_through: string }>(`/integrations/portline/scenarios/${scenario}`, { method: "POST" }),
   journey: (jobRef: string) => request<Journey>(`/jobs/${encodeURIComponent(jobRef)}/journey`),
   getMode: () => request<{ mode: string; break_it: boolean }>("/integration/mode"),
   setMode: (payload: { break_it?: boolean; mode?: string }) =>
@@ -256,7 +257,7 @@ export type HealthSnapshot = {
     started_at: string;
   }[];
 };
-export type PortlineStatus = { reachable: boolean; health: Record<string, unknown> | null; contract_version: Record<string, unknown> | null; key_configured: boolean; outbox_counts: Record<string, number>; dead_letter_count: number; circuit_breaker: string; error: string | null };
+export type PortlineStatus = { reachable: boolean; health: Record<string, unknown> | null; contract_version: Record<string, unknown> | null; key_configured: boolean; base_url?: string; last_sync_at?: string | null; outbox_counts: Record<string, number>; dead_letter_count: number; circuit_breaker: string; error: string | null };
 
 export type Preview = {
   headers: string[];

@@ -53,3 +53,9 @@ NEXT STEP: prove the Sahyadri scenario, reverse event delivery, and fail-closed 
 - Reverse direction verified for `JOB-2026-000047`: Fortline outbox `shipment.held` is `delivered`, `attempts=1`, empty error; Portline `inbound_events` records the same event as `processed`.
 - Fail-closed webhook verified inside the API container: empty inbound configuration returns HTTP 401 `inbound_auth_unconfigured`, including when the obsolete `outbound` value is presented.
 - Sahyadri scenario is blocked by a Portline-side database error during its public `POST /api/jobs`: `StringDataRightTruncation`, default `truck_type='Container truck'` into `varchar(16)`. Portline was not edited, per scope.
+
+## Step C progress
+- Added admin-only Portline scenario endpoint and Integrations buttons for happy export, late truck, import pickup, and customs hold.
+- Added the labelled `Test tool` fault-injector panel with the exact CLI entrypoint and fail-safe secret handling.
+- Added the Settings Portline connection panel with base URL, key status, last sync, health, and unreachable/start-command state.
+- Frontend build evidence: `npm run build` passed.

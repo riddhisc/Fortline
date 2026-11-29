@@ -5,6 +5,7 @@ import { api, type ImpactPreview } from "../api";
 export function SettingsPage() {
   const queryClient = useQueryClient();
   const settings = useQuery({ queryKey: ["rules"], queryFn: api.settings });
+  const portline = useQuery({ queryKey: ["settings-portline"], queryFn: api.portlineStatus });
   const [values, setValues] = useState<Record<string, string>>({});
   const [message, setMessage] = useState("");
   const [impact, setImpact] = useState<ImpactPreview | null>(null);
@@ -36,6 +37,7 @@ export function SettingsPage() {
       <p className="mt-1 text-sm text-slate-500">
         Per-rule thresholds with validation. Preview impact before saving.
       </p>
+      <section className="mt-4 rounded-xl border border-[#5de68f]/20 bg-[#102b27] p-4 text-white"><div className="flex items-center justify-between"><div><p className="text-xs uppercase tracking-wide text-[#5de68f]">Portline connection</p><p className="mt-1 text-sm">{portline.data?.base_url || "Loading connection…"}</p></div><span className="rounded-full bg-white/10 px-2 py-1 text-xs">{portline.isLoading ? "Checking…" : portline.data?.reachable ? "Connected" : "Unreachable"}</span></div><div className="mt-3 grid gap-2 text-xs text-slate-300 sm:grid-cols-3"><span>API key<br /><b className="text-white">{portline.data?.key_configured ? "Configured" : "Missing"}</b></span><span>Last sync<br /><b className="text-white">{portline.data?.last_sync_at ? new Date(portline.data.last_sync_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "None"}</b></span><span>Health<br /><b className="text-white">{portline.data?.reachable ? "Passing" : "Unavailable"}</b></span></div>{portline.isError && <p className="mt-2 text-xs text-red-200">Portline unreachable. Start with <code>scripts\dev-stack.ps1</code>.</p>}</section>
       <form
         className="mt-4 space-y-4 rounded-xl border border-slate-200 bg-white p-4"
         onSubmit={(event) => {

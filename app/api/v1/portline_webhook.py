@@ -11,7 +11,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.core.security import current_user
+from app.core.security import current_user, require_roles
 from app.db.session import get_db
 from app.services.portline_webhook import (
     process_inbound_portline_event,
@@ -50,12 +50,34 @@ def portline_status(session: Session = Depends(get_db), _user=Depends(current_us
         reachable = False
         error = str(exc)
     counts = dict(session.execute(select(OutboxEvent.status, func.count()).group_by(OutboxEvent.status)).all())
+    last_sync = session.scalar(select(func.max(OutboxEvent.sent_at)))
     return {
         "reachable": reachable, "health": health, "contract_version": contract,
+        "base_url": get_settings().portline_base_url,
+        "last_sync_at": last_sync.isoformat() if last_sync else None,
         "key_configured": bool(get_settings().portline_api_key.strip()),
         "outbox_counts": counts, "dead_letter_count": int(counts.get("dead_letter", 0)),
         "circuit_breaker": client.circuit_breaker.state.value, "error": error,
     }
+
+
+@router.post("/api/integrations/portline/scenarios/{scenario}")
+@router.post("/api/v1/integrations/portline/scenarios/{scenario}", include_in_schema=False)
+def run_portline_scenario(scenario: str, _user=Depends(require_roles("admin"))) -> dict:
+    """Create a demo job through Portline's public API; no local fixture is inserted."""
+    from datetime import UTC, datetime, timedelta
+    import uuid
+    from app.services.portline_client import PortlineClient
+
+    if scenario not in {"happy-export", "late-truck", "import-pickup", "customs-hold"}:
+        raise AppError("invalid_scenario", "Unsupported Portline scenario.", status=422)
+    now = datetime.now(UTC)
+    job = PortlineClient().request("POST", "/api/jobs", json_data={
+        "customer_name": "Fortline Demo", "type": "Import" if scenario in {"import-pickup", "customs-hold"} else "Export",
+        "origin": "Nhava Sheva", "destination": "Nashik", "port": "JNPT", "cargo": "Scenario cargo",
+        "container_no": f"FRTN{uuid.uuid4().hex[:7].upper()}", "eta": (now + timedelta(hours=8)).isoformat(),
+    }, idempotency_key=str(uuid.uuid4()))
+    return {"scenario": scenario, "job_ref": job.get("job_ref"), "created_through": "portline_public_api"}
 
 
 @router.post(
