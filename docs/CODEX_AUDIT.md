@@ -36,8 +36,8 @@ Commands were run with the repository `.venv`.
 | A Audit | DONE | This document; branch, history, status, compose config, live checks and test summaries recorded. |
 | B Step 4 review fixes | PARTIAL | Commit `4dec5d0`; raw-body HMAC, constant-time comparison, fail-closed key check, idempotency checks and background lifespan loop are present. Live direction was previously recorded in `docs/PROGRESS.md`, but the required current scheduler/PostgreSQL evidence is not yet reproduced in this session. |
 | C Cross-system rules | DONE (implementation) | Commit `1a88f57`; eight rules, configurable thresholds/enabled configs, both-system evidence, suggested actions, unit tests, and eight playbooks. Full live PostgreSQL rule evidence remains pending. |
-| D Journey, UI, Ask Fortline | PARTIAL | Commit `5095b37` adds authenticated `GET /api/jobs/{job_ref}/journey` with ordered legs, UTC timestamps, Portline road snapshot, and Fortline ocean fields. UI integration and journey-aware Ask Fortline tools remain. |
-| E Scenario runner, fault injector, combined stack | MISSING | No `tools/scenario_runner`, fault injector, combined stack compose file, or `sahyadri` scenario was found. |
+| D Journey, UI, Ask Fortline | PARTIAL | Commits `5095b37` and `f6a6f57` add the journey endpoint, Portline status card, circuit/outbox health, and offline recovery UI. Shipment-detail journey UI, cross-system filters, and journey-aware Ask Fortline tools remain. |
+| E Scenario runner, fault injector, combined stack | PARTIAL | Commit `e15577d` adds real-Portline scenario runner, webhook fault injector, `.dockerignore`, and dev-stack scripts. Admin buttons, combined Compose file, and `sahyadri` scenario remain. |
 | F Tests, docs, verification | PARTIAL | Contract/integration tests, Portline guide, ADR and `scripts/verify.ps1` exist. The verification script does not yet produce the requested feature report, and the full suite currently has the FDE import failure above. |
 | G Polish/deployment/demo | PARTIAL | Existing dark emerald UI, demo script, and integration docs exist. Offline UX and the requested final report remain incomplete. |
 

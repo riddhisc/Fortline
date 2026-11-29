@@ -35,9 +35,11 @@
   - Live verified: dispatched `shipment.held` and `document.approved` to live Portline API and verified receipt in Portline's `inbound_events` table.
 - [x] **Step 5: Cross-System Rules & Playbooks** (Commit `1a88f57`)
   - Added eight deterministic cross-system rules with configurable thresholds, per-rule enable flags, both-system evidence, suggested actions, unit boundary coverage, and playbooks under `docs/playbooks/`.
-- [/] **Step 6: Journey Endpoint & UI Integration** (Commit `5095b37`)
-  - Added authenticated `GET /api/jobs/{job_ref}/journey` with ordered legs, source badges, UTC times, Portline road snapshot, and Fortline ocean fields. UI screens and Ask Fortline journey tools remain next.
-- [ ] **Step 7: Scenario Runner & Stack Scripts**
+- [/] **Step 6: Journey Endpoint & UI Integration** (Commits `5095b37`, `f6a6f57`)
+  - Added authenticated `GET /api/jobs/{job_ref}/journey` with ordered legs, source badges, UTC times, Portline road snapshot, and Fortline ocean fields.
+  - Added Portline parent-system health, contract version, key status, outbox counts, dead-letter count, circuit state, and offline/retry UI. Shipment detail and Ask Fortline journey tools remain next.
+- [/] **Step 7: Scenario Runner & Stack Scripts** (Commit `e15577d`)
+  - Added real-Portline scenario runner for happy export, late truck, import pickup, and customs hold; added webhook fault injector, combined dev-stack scripts, and root `.dockerignore`. Admin UI buttons and the full `sahyadri` scenario remain next.
 - [ ] **Step 8: Final Verification & Audit**
 
-NEXT STEP: complete the journey UI and Portline integration health surface, then add Ask Fortline journey tools.
+NEXT STEP: add shipment-detail journey UI, cross-system exception filtering, and Ask Fortline journey tools; then finish live PostgreSQL isolation and verification reporting.
