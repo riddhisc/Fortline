@@ -147,7 +147,10 @@ def _apply_map(
     column_map: dict[str, str] | None,
     entity_type: str,
 ) -> list[dict[str, str]]:
-    mapping = column_map or suggest_map(headers, entity_type)
+    # Saved profiles may intentionally pin only the columns a customer chose.
+    # Fill any omitted canonical fields from the safe header aliases so a profile
+    # remains usable when the source file still carries the standard names.
+    mapping = {**suggest_map(headers, entity_type), **(column_map or {})}
     missing = [field for field in REQUIRED[entity_type] if field not in mapping or mapping[field] not in headers]
     if missing:
         raise AppError(
