@@ -4,6 +4,7 @@ import { api } from "../api";
 export function IntegrationPage() {
   const queryClient = useQueryClient();
   const health = useQuery({ queryKey: ["health-runs"], queryFn: api.healthRuns });
+  const portline = useQuery({ queryKey: ["portline-status"], queryFn: api.portlineStatus });
   const mode = useQuery({ queryKey: ["integration-mode"], queryFn: api.getMode });
   const sync = useMutation({
     mutationFn: () => api.sync(),
@@ -44,6 +45,11 @@ export function IntegrationPage() {
         </div>
       </div>
       <p className="mt-2 text-xs text-slate-500">Mode: {mode.data?.mode || "…"}</p>
+      <div className="mt-4 rounded-xl border border-[#5de68f]/20 bg-[#102b27] p-4 text-white">
+        <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs uppercase tracking-[.16em] text-[#5de68f]">Parent system</p><h2 className="mt-1 text-lg font-semibold">Portline</h2></div><span className={`rounded-full px-2 py-1 text-xs ${portline.data?.reachable ? "bg-[#5de68f]/15 text-[#5de68f]" : "bg-red-400/15 text-red-200"}`}>{portline.isLoading ? "Checking…" : portline.data?.reachable ? "Connected" : "Unreachable"}</span></div>
+        <div className="mt-3 grid gap-3 text-xs text-slate-300 sm:grid-cols-4"><span>Contract<br /><b className="text-white">{String(portline.data?.contract_version?.schema_version || "—")}</b></span><span>Key<br /><b className="text-white">{portline.data?.key_configured ? "Configured" : "Missing"}</b></span><span>Dead letters<br /><b className="text-white">{portline.data?.dead_letter_count ?? "—"}</b></span><span>Circuit<br /><b className="text-white">{portline.data?.circuit_breaker || "—"}</b></span></div>
+        {portline.data?.error && <p className="mt-3 text-xs text-red-200">{portline.data.error}</p>}
+      </div>
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <Card label="Last success" value={data?.last_success_at ? new Date(data.last_success_at).toLocaleString() : "None yet"} />
         <Card label="Recent successes" value={String(data?.recent_successes ?? "—")} />

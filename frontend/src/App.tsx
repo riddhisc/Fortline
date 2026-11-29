@@ -28,8 +28,8 @@ export function App() {
   const health = useQuery({
     queryKey: ["server-health"],
     queryFn: api.health,
-    retry: 2,
-    retryDelay: 1500,
+    retry: false,
+    refetchIntervalInBackground: true,
     refetchInterval: (query) => (query.state.status === "error" ? 4000 : false),
   });
   const pending = useQuery({ queryKey: ["actions"], queryFn: api.actions, enabled: health.isSuccess });
@@ -94,7 +94,7 @@ export function App() {
                 <p className="font-semibold text-white">Fortline API is offline</p>
                 <p className="mt-1 text-xs text-amber-200/90">
                   The web app cannot reach <code className="rounded bg-black/30 px-1 py-0.5">/health</code>. Start the local stack with{" "}
-                  <code className="rounded bg-black/30 px-1.5 py-0.5">.\scripts\dev.ps1</code> (Windows) or{" "}
+                  <code className="rounded bg-black/30 px-1.5 py-0.5">scripts/dev.ps1</code> (Windows) or{" "}
                   <code className="rounded bg-black/30 px-1.5 py-0.5">./scripts/dev.sh</code> (Linux/macOS). Retrying automatically every 4s.
                 </p>
               </div>

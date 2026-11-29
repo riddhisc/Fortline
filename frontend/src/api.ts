@@ -72,6 +72,7 @@ export const api = {
   impactPreview: (settings: Record<string, string>) =>
     request<ImpactPreview>("/rule-settings/impact", { method: "POST", body: JSON.stringify({ settings }) }),
   healthRuns: () => request<HealthSnapshot>("/integrations/health"),
+  portlineStatus: () => request<PortlineStatus>("/integrations/portline/status"),
   getMode: () => request<{ mode: string; break_it: boolean }>("/integration/mode"),
   setMode: (payload: { break_it?: boolean; mode?: string }) =>
     request<{ mode: string; break_it: boolean }>("/integration/mode", {
@@ -235,6 +236,7 @@ export type HealthSnapshot = {
     started_at: string;
   }[];
 };
+export type PortlineStatus = { reachable: boolean; health: Record<string, unknown> | null; contract_version: Record<string, unknown> | null; key_configured: boolean; outbox_counts: Record<string, number>; dead_letter_count: number; circuit_breaker: string; error: string | null };
 
 export type Preview = {
   headers: string[];

@@ -30,6 +30,33 @@ def job_journey(job_ref: str, session: Session = Depends(get_db), _user=Depends(
     return get_job_journey(session, job_ref)
 
 
+@router.get("/api/integrations/portline/status", summary="Check Portline health and sync status")
+@router.get("/api/v1/integrations/portline/status", include_in_schema=False)
+def portline_status(session: Session = Depends(get_db), _user=Depends(current_user)) -> dict:
+    from sqlalchemy import func, select
+    from app.models.entities import OutboxEvent
+    from app.services.portline_client import PortlineClient
+
+    client = PortlineClient()
+    try:
+        health = client.get_health()
+        contract = client.get_contract_version()
+        reachable = True
+        error = None
+    except Exception as exc:
+        health = None
+        contract = None
+        reachable = False
+        error = str(exc)
+    counts = dict(session.execute(select(OutboxEvent.status, func.count()).group_by(OutboxEvent.status)).all())
+    return {
+        "reachable": reachable, "health": health, "contract_version": contract,
+        "key_configured": bool(get_settings().portline_api_key.strip()),
+        "outbox_counts": counts, "dead_letter_count": int(counts.get("dead_letter", 0)),
+        "circuit_breaker": client.circuit_breaker.state.value, "error": error,
+    }
+
+
 @router.post(
     "/api/integrations/portline/events",
     status_code=status.HTTP_200_OK,
