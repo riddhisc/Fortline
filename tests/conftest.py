@@ -76,6 +76,10 @@ def client(tmp_path, monkeypatch):
     monkeypatch.setenv("LLM_PROVIDER", "fake")
     monkeypatch.setenv("SYNC_BACKOFF_SECONDS", "0")
     monkeypatch.setenv("SYNC_TIMEOUT_SECONDS", "2")
+    monkeypatch.setenv("PORTLINE_API_KEY", "test-portline-api-key")
+    monkeypatch.setenv("PORTLINE_INBOUND_API_KEY", "test-portline-inbound-key")
+    monkeypatch.setenv("PORTLINE_TO_FORTLINE_SECRET", "test-portline-to-fortline-secret")
+    monkeypatch.setenv("FORTLINE_TO_PORTLINE_SECRET", "test-fortline-to-portline-secret")
     get_settings.cache_clear()
     reset_engine()
     from app.main import app
