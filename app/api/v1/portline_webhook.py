@@ -72,12 +72,24 @@ def run_portline_scenario(scenario: str, _user=Depends(require_roles("admin"))) 
     if scenario not in {"happy-export", "late-truck", "import-pickup", "customs-hold"}:
         raise AppError("invalid_scenario", "Unsupported Portline scenario.", status=422)
     now = datetime.now(UTC)
-    job = PortlineClient().request("POST", "/api/jobs", json_data={
+    client = PortlineClient()
+    job = client.request("POST", "/api/jobs", json_data={
         "customer_name": "Fortline Demo", "type": "Import" if scenario in {"import-pickup", "customs-hold"} else "Export",
         "origin": "Nhava Sheva", "destination": "Nashik", "port": "JNPT", "cargo": "Scenario cargo",
         "container_no": f"FRTN{uuid.uuid4().hex[:7].upper()}", "eta": (now + timedelta(hours=8)).isoformat(),
     }, idempotency_key=str(uuid.uuid4()))
-    return {"scenario": scenario, "job_ref": job.get("job_ref"), "created_through": "portline_public_api"}
+    job_ref = job.get("job_ref")
+    if scenario == "import-pickup":
+        client.post_event({"schema_version": "1", "event_id": str(uuid.uuid4()), "job_ref": job_ref, "event_type": "shipment.customs_cleared", "occurred_at": now.isoformat(), "source": "fortline", "data": {"job_ref": job_ref, "cleared_at": now.isoformat()}})
+    else:
+        trucks = client.request("GET", "/api/trucks/available")
+        if trucks:
+            client.request("POST", f"/api/jobs/{job_ref}/assign-truck", json_data={"truck_id": trucks[0]["id"]}, idempotency_key=str(uuid.uuid4()))
+        event_type = "road_leg.delayed" if scenario == "late-truck" else "truck.assigned"
+        client.request("POST", f"/api/jobs/{job_ref}/events", json_data={"type": event_type, "event_type": event_type, "occurred_at": now.isoformat(), "source": "driver", "payload": {"scenario": scenario}}, idempotency_key=str(uuid.uuid4()))
+        if scenario == "customs-hold":
+            client.post_event({"schema_version": "1", "event_id": str(uuid.uuid4()), "job_ref": job_ref, "event_type": "shipment.held", "occurred_at": now.isoformat(), "source": "fortline", "data": {"job_ref": job_ref, "reason": "customs hold"}})
+    return {"scenario": scenario, "job_ref": job_ref, "created_through": "portline_public_api", "advanced": True}
 
 
 @router.post(

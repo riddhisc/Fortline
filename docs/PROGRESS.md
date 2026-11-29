@@ -65,4 +65,20 @@ NEXT STEP: prove the Sahyadri scenario, reverse event delivery, and fail-closed 
 - `scripts/dev-stack.ps1` now starts the combined stack and waits for Fortline `/health` and `/ready` plus Portline `/health`.
 - `scripts/demo-run.ps1` starts the stack, calls all four admin scenario endpoints, prints real failures, URLs, and the click checklist.
 - Combined-stack evidence: all seven services `Up`; Fortline `/health` reports document worker `running`; Portline `/health` returns `{"status":"ok"}`; frontend returns HTTP 200.
-- Demo limitation: all four scenario calls returned HTTP 502 because Portline's public job creation still fails on its existing `varchar(16)`/`Container truck` database mismatch. Portline was not edited.
+- Earlier demo limitation: before the Portline rebuild, all four scenario calls returned HTTP 502 because Portline's public job creation hit its `varchar(16)`/`Container truck` database mismatch. The rebuilt Portline path is now passing.
+
+## Sahyadri scenario evidence (2026-11-30)
+| Portline job | Rule fired | Evidence summary |
+|---|---|---|
+| `JOB-2026-000077` | `cutoff_risk` | Fortline gate cutoff vs Portline road ETA |
+| `JOB-2026-000078` | `road_delay_vessel_impact` | Fortline vessel ETD vs Portline delayed road leg |
+| `JOB-2026-000079` | `free_days_pickup_gap` | Fortline free-days deadline vs Portline no pickup |
+| `JOB-2026-000080` | `hold_blocks_dispatch` | Fortline customs hold vs Portline assigned road status |
+| `JOB-2026-000081` | `weight_mismatch_cross_doc` | Fortline packing weight 100kg vs Portline lorry weight 200kg |
+| `JOB-2026-000082` | `container_mismatch` | Fortline booking `BOOK6` vs Portline gated `GATED6` |
+| `JOB-2026-000083` | `handoff_stalled` | Fortline planned handoff elapsed vs Portline event absent |
+| `JOB-2026-000084` | `pod_missing` | Fortline POD required vs Portline delivery completed without POD |
+
+Real scan output: `created=25`, then after the supported assigned-road-state correction `hold_blocks_dispatch` appeared; the final cross-system rule set was all eight keys with Fortline/Portline evidence in every row.
+- Four scenario responses after Portline rebuild: `200`, jobs `JOB-2026-000073` through `JOB-2026-000076`, each `created_through=portline_public_api`, `advanced=true`.
+- Portline-down/up check: down produced a real `httpx.ReadTimeout` while Portline was stopped; after restart, `/health` passed and the happy-export scenario returned `200` with `JOB-2026-000085`.
