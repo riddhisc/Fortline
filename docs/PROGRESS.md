@@ -59,3 +59,10 @@ NEXT STEP: prove the Sahyadri scenario, reverse event delivery, and fail-closed 
 - Added the labelled `Test tool` fault-injector panel with the exact CLI entrypoint and fail-safe secret handling.
 - Added the Settings Portline connection panel with base URL, key status, last sync, health, and unreachable/start-command state.
 - Frontend build evidence: `npm run build` passed.
+
+## Step D progress
+- Added `docker-compose.stack.yml` with Portline Postgres/API/web and Fortline DB/API/web/document-worker services, healthchecks, preserved named volumes, and service DNS wiring.
+- `scripts/dev-stack.ps1` now starts the combined stack and waits for Fortline `/health` and `/ready` plus Portline `/health`.
+- `scripts/demo-run.ps1` starts the stack, calls all four admin scenario endpoints, prints real failures, URLs, and the click checklist.
+- Combined-stack evidence: all seven services `Up`; Fortline `/health` reports document worker `running`; Portline `/health` returns `{"status":"ok"}`; frontend returns HTTP 200.
+- Demo limitation: all four scenario calls returned HTTP 502 because Portline's public job creation still fails on its existing `varchar(16)`/`Container truck` database mismatch. Portline was not edited.

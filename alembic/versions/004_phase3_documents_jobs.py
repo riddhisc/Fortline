@@ -70,7 +70,10 @@ def upgrade() -> None:
             op.execute("ALTER TABLE document_pages ADD COLUMN text_tsv tsvector GENERATED ALWAYS AS (to_tsvector('simple', coalesce(text, ''))) STORED")
             op.create_index("ix_document_pages_text_tsv", "document_pages", ["text_tsv"], postgresql_using="gin")
 
-    if "jobs" not in existing_tables:
+    # 001_initial imports current models and may already have created the
+    # legacy queue as document_jobs. Never create a second legacy queue named
+    # jobs in that case; 005 owns the Portline jobs table transition.
+    if "jobs" not in existing_tables and "document_jobs" not in existing_tables:
         op.create_table(
             "jobs",
             sa.Column("id", uuid_type, primary_key=True),
@@ -100,7 +103,9 @@ def upgrade() -> None:
         op.create_index("ix_jobs_status_run_after", "jobs", ["status", "run_after"])
 
     if bind.dialect.name == "postgresql":
-        op.execute("ALTER TABLE exceptions ALTER COLUMN document_id TYPE uuid USING NULLIF(document_id, '')::uuid")
+        document_column = next(column for column in sa.inspect(bind).get_columns("exceptions") if column["name"] == "document_id")
+        if "uuid" not in str(document_column["type"]).lower():
+            op.execute("ALTER TABLE exceptions ALTER COLUMN document_id TYPE uuid USING CASE WHEN document_id::text ~ '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[1-5][0-9a-fA-F]{3}-[89abAB][0-9a-fA-F]{3}-[0-9a-fA-F]{12}$' THEN document_id::uuid ELSE NULL END")
         op.create_foreign_key("fk_exceptions_document_id", "exceptions", "documents", ["document_id"], ["id"], ondelete="SET NULL")
 
 

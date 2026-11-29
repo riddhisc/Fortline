@@ -1,0 +1,114 @@
+services:
+  portline-postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: ${PORTLINE_POSTGRES_USER:-portline}
+      POSTGRES_PASSWORD: ${PORTLINE_POSTGRES_PASSWORD:-portline}
+      POSTGRES_DB: ${PORTLINE_POSTGRES_DB:-portline}
+    ports: ["5433:5432"]
+    volumes: [portline_pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  portline-api:
+    build:
+      context: ../portline-project/portline/apps/api
+      dockerfile: Dockerfile
+    environment:
+      DATABASE_URL: postgresql+psycopg://${PORTLINE_POSTGRES_USER:-portline}:${PORTLINE_POSTGRES_PASSWORD:-portline}@portline-postgres:5432/${PORTLINE_POSTGRES_DB:-portline}
+      JWT_SECRET: ${PORTLINE_JWT_SECRET:-dev-insecure-secret-change-in-production-32chars}
+      CORS_ORIGINS: http://localhost:8080,http://localhost:5173
+      STORAGE_DIR: /data/documents
+      FORTLINE_WEBHOOK_URL: ${FORTLINE_WEBHOOK_URL:-http://host.docker.internal:8000/api/integrations/portline/events}
+      FORTLINE_WEBHOOK_API_KEY: ${PORTLINE_INBOUND_API_KEY:-}
+      OUTBOX_WORKER_ENABLED: "true"
+      OUTBOX_WORKER_INTERVAL_SECONDS: "5"
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    networks:
+      default:
+        aliases: [api]
+    ports: ["8001:8000"]
+    volumes: [portline_docdata:/data/documents]
+    depends_on:
+      portline-postgres:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/health')"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+  portline-web:
+    build:
+      context: ../portline-project/portline
+      dockerfile: apps/web/Dockerfile
+    ports: ["8080:8080"]
+    depends_on: [portline-api]
+  fortline-db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: nexus
+      POSTGRES_PASSWORD: nexus
+      POSTGRES_DB: nexus
+    ports: ["5432:5432"]
+    volumes: [fortline_pgdata:/var/lib/postgresql/data]
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U nexus -d nexus"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+  fortline-api:
+    build: .
+    environment:
+      DATABASE_URL: postgresql+psycopg://nexus:nexus@fortline-db:5432/nexus
+      API_KEY: nexus-demo-key
+      DEMO_MODE: "true"
+      LLM_PROVIDER: fake
+      CORS_ORIGINS: http://localhost:5173,http://127.0.0.1:5173
+      DOCUMENT_STORAGE_PATH: /data/documents
+      PORTLINE_BASE_URL: http://portline-api:8000
+      PORTLINE_API_KEY: ${PORTLINE_API_KEY:-}
+      PORTLINE_INBOUND_API_KEY: ${PORTLINE_INBOUND_API_KEY:-}
+      PORTLINE_TO_FORTLINE_SECRET: ${PORTLINE_TO_FORTLINE_SECRET:-}
+      FORTLINE_TO_PORTLINE_SECRET: ${FORTLINE_TO_PORTLINE_SECRET:-}
+      ENABLE_PORTLINE_WORKER: "true"
+    volumes: [fortline_documents:/data/documents]
+    ports: ["8000:8000"]
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    depends_on:
+      fortline-db:
+        condition: service_healthy
+      portline-api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready')"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+  fortline-worker:
+    build: .
+    command: ["python", "-m", "app.worker"]
+    environment:
+      DATABASE_URL: postgresql+psycopg://nexus:nexus@fortline-db:5432/nexus
+      DOCUMENT_STORAGE_PATH: /data/documents
+    volumes: [fortline_documents:/data/documents]
+    depends_on: [fortline-api]
+  fortline-web:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile.stack
+    ports: ["5173:80"]
+    depends_on:
+      fortline-api:
+        condition: service_healthy
+
+volumes:
+  portline_pgdata:
+    name: portline_pgdata
+  portline_docdata:
+    name: portline_docdata
+  fortline_pgdata:
+    name: nexus_fde_nexus_pg
+  fortline_documents:
+    name: nexus_fde_nexus_documents
