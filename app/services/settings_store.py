@@ -25,6 +25,14 @@ DEFAULT_RULE_CONFIGS: dict[str, tuple[str, str, dict]] = {
     "SHP_ETA_DELAY": ("medium", "Shipment is past ETA without arrival.", {"delay_days_medium": 1, "delay_days_high": 5}),
     "SHP_CUSTOMS_HOLD": ("high", "Shipment has a customs hold event.", {}),
     "SHP_MISSING_FIELDS": ("medium", "Shipment is missing required operational fields.", {}),
+    "cutoff_risk": ("high", "Road ETA reaches the port too close to the gate cut-off.", {"cutoff_buffer_hours": 4}),
+    "road_delay_vessel_impact": ("high", "A delayed road leg threatens an imminent vessel sailing.", {"vessel_impact_hours": 12}),
+    "free_days_pickup_gap": ("high", "Import free days are ending without a Portline pickup.", {"free_days_warning_days": 2}),
+    "hold_blocks_dispatch": ("high", "A customs hold conflicts with an assigned or moving truck.", {}),
+    "weight_mismatch_cross_doc": ("medium", "Portline lorry weight differs from Fortline documents.", {"weight_tolerance_pct": 5}),
+    "container_mismatch": ("high", "The gated container differs from the booking container.", {}),
+    "handoff_stalled": ("medium", "A planned road-to-port handoff has not arrived.", {"handoff_grace_hours": 4}),
+    "pod_missing": ("low", "Delivery completed without a proof of delivery.", {"pod_missing_days": 1}),
 }
 
 NUMERIC_KEYS = {
