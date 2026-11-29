@@ -43,4 +43,4 @@
   - Added real-Portline scenario runner for happy export, late truck, import pickup, and customs hold; added webhook fault injector, combined dev-stack scripts, and root `.dockerignore`. Admin UI buttons and the full `sahyadri` scenario remain next.
 - [ ] **Step 8: Final Verification & Audit**
 
-NEXT STEP: add the cross-system exception filter/evidence view, admin scenario/fault-injector controls, and Portline settings connection panel.
+NEXT STEP: add admin scenario/fault-injector controls and the Portline settings connection panel; then add the combined stack/demo runner.
