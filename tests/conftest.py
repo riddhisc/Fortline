@@ -1,12 +1,48 @@
 import asyncio
 import os
 import socket
+import uuid
 
 import pytest
 from fastapi.testclient import TestClient
+from sqlalchemy import create_engine, text
+from sqlalchemy.engine import make_url
 
 from app.core.config import get_settings
 from app.db.session import reset_engine
+
+
+@pytest.fixture(autouse=True)
+def isolated_postgres_database(monkeypatch):
+    """Give every PostgreSQL test a clean schema, matching SQLite tmp_path isolation."""
+    base_url = os.environ.get("TEST_DATABASE_URL", "")
+    if not base_url.startswith("postgres"):
+        yield
+        return
+
+    schema = f"test_{uuid.uuid4().hex}"
+    admin_engine = create_engine(base_url)
+    with admin_engine.begin() as connection:
+        connection.execute(text(f'CREATE SCHEMA "{schema}"'))
+    scoped_url = make_url(base_url).update_query_dict(
+        {"options": f"-csearch_path={schema}"}
+    ).render_as_string(hide_password=False)
+    monkeypatch.setenv("TEST_DATABASE_URL", scoped_url)
+    monkeypatch.setenv("DATABASE_URL", scoped_url)
+    get_settings.cache_clear()
+    reset_engine()
+    from app.db.base import Base
+    from app.db.session import get_engine
+
+    Base.metadata.create_all(get_engine())
+    try:
+        yield
+    finally:
+        reset_engine()
+        with admin_engine.begin() as connection:
+            connection.execute(text(f'DROP SCHEMA IF EXISTS "{schema}" CASCADE'))
+        admin_engine.dispose()
+        get_settings.cache_clear()
 
 
 def _windows_socketpair(*_args, **_kwargs):

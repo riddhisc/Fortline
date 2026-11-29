@@ -18,8 +18,16 @@ from app.services.portline_webhook import (
     validate_idempotency_key,
     verify_hmac_signature,
 )
+from app.core.security import current_user
 
 router = APIRouter(tags=["Portline Integrations"])
+
+
+@router.get("/api/jobs/{job_ref}/journey", summary="Return the combined road and ocean journey")
+@router.get("/api/v1/jobs/{job_ref}/journey", include_in_schema=False)
+def job_journey(job_ref: str, session: Session = Depends(get_db), _user=Depends(current_user)) -> dict:
+    from app.services.journey import get_job_journey
+    return get_job_journey(session, job_ref)
 
 
 @router.post(
