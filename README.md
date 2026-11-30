@@ -159,11 +159,11 @@ Confirmed is green with a check and the word Confirmed. Hypothesis is amber with
 
 ### How Fortline and Portline fit together
 
-Fortline is the shipment intelligence and exception workspace. Portline is the operational road/fleet system. Fortline receives real Portline job and truck events through the signed webhook, projects them into `portline_jobs`, `legs`, and `road_leg_snapshot`, and sends validated outbound events through its transactional outbox. Customs, vessel positions, and deterministic demo evidence are simulated; job creation, truck assignment, event delivery, signatures, and outbox delivery use Portline's API.
+Fortline is the shipment intelligence and exception workspace. Portline is the operational road/fleet system. Fortline receives real Portline job and truck events through the signed webhook, projects them into `portline_jobs`, `legs`, and `road_leg_snapshot`, and sends validated outbound events through its transactional outbox. In the combined Docker stack, job creation, truck assignment, ETA/event delivery, signatures, and outbox delivery use the running Portline API. Customs clearance, vessel positions, document contents, and the deterministic Sahyadri evidence records are simulated demo inputs; they are not claims of live carrier, customs, or AIS connectivity.
 
 Outbound events are emitted as follows:
 
-| Fortline action | Event |
+| Fortline action | Outbound event |
 |---|---|
 | Customs cleared | `shipment.customs_cleared` |
 | Container released | `container.released` |
@@ -171,16 +171,19 @@ Outbound events are emitted as follows:
 | Vessel departure recorded | `vessel.departed` |
 | Cutoff risk opened | `cutoff.at_risk` |
 | Free days warning | `free_days.running_out` |
-| Exception opened/resolved | `exception.opened` / `exception.resolved` |
+| Exception opened | `exception.opened` |
+| Exception resolved | `exception.resolved` |
 | Document approved | `document.approved` |
 
 ```mermaid
 sequenceDiagram
-  participant F as Fortline
+  participant U as Fortline operator
+  participant F as Fortline API
   participant O as Fortline outbox
   participant P as Portline API
   participant W as Fortline webhook
-  F->>O: commit shipment.held
+  U->>F: Clear customs / release container
+  F->>O: Commit action and shipment.customs_cleared
   O->>P: signed POST /api/integrations/fortline/events
   P-->>O: 200 processed
   P-->>W: signed job/truck event
@@ -191,14 +194,24 @@ sequenceDiagram
 sequenceDiagram
   participant P as Portline API
   participant W as Fortline webhook
-  participant F as Fortline scan
+  participant F as Fortline API
+  participant S as Fortline scan
   P->>W: job.created / truck.assigned
-  W->>F: persist inbound event and road snapshot
-  F->>F: evaluate eight cross-system rules
-  F-->>F: show exception evidence and suggested action
+  W->>F: Persist inbound event and road snapshot
+  F->>S: Join road state with shipment and documents
+  S->>S: Evaluate eight cross-system rules
+  S-->>F: Exceptions with both-system evidence
 ```
 
-The Windows entrypoint is `powershell -ExecutionPolicy Bypass -File scripts\dev-stack.ps1`; the demo is `powershell -ExecutionPolicy Bypass -File scripts\demo-run.ps1`. Secrets stay in `.env` and are never printed.
+The Windows entrypoints are below. Secrets stay in `.env` and are never printed.
+
+```powershell
+cd C:\Users\riddh\OneDrive\Desktop\Projects\Nexus_fde
+Copy-Item .env.example .env   # fill keys locally; never commit .env
+docker compose -f docker-compose.stack.yml up -d --build
+powershell -ExecutionPolicy Bypass -File .\scripts\dev-stack.ps1
+powershell -ExecutionPolicy Bypass -File .\scripts\demo-run.ps1
+```
 
 ### Running tests from a fresh Command Prompt (Windows cmd.exe):
 1. Navigate to the project folder:
@@ -230,6 +243,16 @@ python -m pytest tests/contract/test_portline_webhook.py -v
 set TEST_DATABASE_URL=postgresql+psycopg://nexus:nexus@localhost:5432/nexus_test
 python -m pytest tests/contract/test_portline_webhook.py -v
 ```
+
+For the complete local checks:
+
+```powershell
+python -m pytest -q --timeout=60
+cd frontend; npm ci; npm test -- --run; npm run build; npx tsc --noEmit; cd ..
+powershell -ExecutionPolicy Bypass -File .\scripts\verify.ps1 -SkipBrowser
+```
+
+Honest limitations: the stack is a development/demo deployment, not a production SLA. It uses local Docker volumes, a single API process per service, seeded deterministic evidence, and configured shared secrets. External customs, carrier, vessel/AIS, email, and identity-provider integrations are not live. Provider free-tier quotas, sleep policies, bandwidth limits, and regional availability vary over time; validate the current provider terms before deploying.
 Or inside Docker container:
 ```cmd
 docker exec -e TEST_DATABASE_URL="postgresql+psycopg://nexus:nexus@db:5432/nexus" nexus_fde-api-1 python -m pytest tests/contract/test_portline_webhook.py -v
