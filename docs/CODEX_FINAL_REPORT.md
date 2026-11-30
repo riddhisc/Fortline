@@ -12,9 +12,26 @@
 | LAST SQLite full suite | DONE | Post-fix Linux container run: `100 passed, 2 warnings in 88.77s (0:01:28)`; exit code 0 |
 | LAST PostgreSQL full suite | DONE | Separate disposable PostgreSQL 16 container: 100 passed, 1 warning, 275.15s |
 
+## Requested closeout items
+
+| Item | Result | Real evidence |
+|---|---|---|
+| 1. SQLite full suite | DONE | One post-fix run: `100 passed, 2 warnings in 88.77s (0:01:28)`, exit code 0; no failures or timeouts |
+| 2. README architecture/docs | DONE | README contains real-vs-simulated boundary, all 9 outbound events, export/import Mermaid sequences, Windows stack/test commands, and provider-neutral limitations |
+| 3. ADRs | DONE | `docs/adr/ADR-004-fortline-portline.md`, `ADR-005-fail-closed-webhooks.md`, `ADR-006-outbox.md`, and `ADR-007-consumer-driven-contract.md` |
+| 4. GitHub Actions CI | DONE | `.github/workflows/ci.yml` has PostgreSQL 16 backend tests, Ruff, Docker build, frontend Vitest/build/tsc, and `sync-portline-contract.py --check` |
+| 5. Verification script/report | PARTIAL | `scripts/verify.ps1` now emits PASS/FAIL/BLOCKED; `tests/reports/VERIFICATION_REPORT.md` records PASS for SQLite/PostgreSQL/focused/frontend/contract checks and BLOCKED for Ruff locally (module unavailable) and browser (not run) |
+| 6. Demo/free-tier notes | DONE | `docs/demo-script.md` has a timed 3-minute walkthrough and explicitly avoids hardcoded provider limits |
+| 7. Mapping-profile regression | DONE | Partial-profile alias bug documented in `docs/phase3/mapping-profile-regression.md`; focused regression/API/FDE run: `3 passed, 2 warnings in 4.59s` |
+| 8. Portline fix and real ETA scenarios | DONE | Running `portline-api` grep found `normalize_eta` at `/app/app/schemas/integration.py:110`; four live scenarios returned jobs `JOB-2026-000086`–`000089`, `created_through=portline_public_api`, `advanced=true`; Portline persisted ETA `2026-11-30` for each |
+
 ## SQLite evidence
 
 The required post-fix full SQLite run was executed once in the Linux test container. Exact pytest summary: `100 passed, 2 warnings in 88.77s (0:01:28)`. The warnings were the Starlette/httpx deprecation warning and Python 3.12 SQLite datetime adapter deprecation; there were no failures or timeouts.
+
+## Remaining limitations
+
+Ruff was not executable in the host Python environment (`No module named ruff`), although the CI job is configured to run it. Browser verification was not run in this evidence snapshot. The combined Docker stack and backend/frontend/contract evidence otherwise completed successfully. Portline remains a separate sibling repository and was not edited.
 
 ## Run
 
