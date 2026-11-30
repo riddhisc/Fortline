@@ -30,6 +30,8 @@ jobs:
         run: pip install -e ".[dev]"
       - name: Ruff
         run: ruff check app tests
+      - name: Contract freshness
+        run: python scripts/sync-portline-contract.py --check
       - name: Pytest
         env:
           DATABASE_URL: postgresql+psycopg://nexus:nexus@localhost:5432/nexus
