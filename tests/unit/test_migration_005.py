@@ -5,11 +5,16 @@ from __future__ import annotations
 import uuid
 from datetime import UTC, datetime
 
-import pytest
 from sqlalchemy import inspect, select
 
 from app.db.session import get_engine, get_session_factory
-from app.models.entities import InboundEvent, Leg, OutboxEvent, PortlineJob, RoadLegSnapshot, Shipment
+from app.models.entities import (
+    InboundEvent,
+    Leg,
+    OutboxEvent,
+    PortlineJob,
+    RoadLegSnapshot,
+)
 
 
 def test_schema_has_portline_tables_and_columns():

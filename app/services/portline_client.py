@@ -10,7 +10,7 @@ import random
 import threading
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from enum import Enum
 from typing import Any
 
@@ -22,7 +22,7 @@ from app.core.errors import AppError
 logger = logging.getLogger(__name__)
 
 
-class CircuitState(str, Enum):
+class CircuitState(str, Enum):  # noqa: UP042 - preserve serialized enum behavior
     CLOSED = "CLOSED"
     OPEN = "OPEN"
     HALF_OPEN = "HALF_OPEN"
@@ -112,7 +112,7 @@ class PortlineClient:
         idempotency_key: str | None = None,
     ) -> dict[str, str]:
         t = int(time.time())
-        to_sign = f"{t}.".encode("utf-8") + content
+        to_sign = f"{t}.".encode() + content
         sig = hmac.new(self.secret.encode("utf-8"), to_sign, hashlib.sha256).hexdigest()
 
         headers = {
@@ -220,7 +220,7 @@ class PortlineClient:
         if updated_since:
             if isinstance(updated_since, datetime):
                 if updated_since.tzinfo is None:
-                    updated_since = updated_since.replace(tzinfo=timezone.utc)
+                    updated_since = updated_since.replace(tzinfo=UTC)
                 params["updated_since"] = updated_since.isoformat()
             else:
                 params["updated_since"] = str(updated_since)

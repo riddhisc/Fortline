@@ -5,8 +5,6 @@ from __future__ import annotations
 import io
 import time
 
-import pytest
-
 
 def test_api_health_response_time_smoke(client):
     start = time.perf_counter()

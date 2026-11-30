@@ -5,7 +5,7 @@ from __future__ import annotations
 import logging
 import random
 import uuid
-from datetime import datetime, timedelta, timezone
+from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
@@ -13,7 +13,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
-from app.models.entities import OutboxEvent, PortlineJob, SyncRun, utcnow
+from app.models.entities import OutboxEvent, SyncRun, utcnow
 from app.services.portline_client import PortlineClient
 from app.services.portline_webhook import load_event_schema, process_inbound_portline_event
 
@@ -67,7 +67,7 @@ def enqueue_outbound_event(
             )
 
     eid = event_id or uuid.uuid4()
-    now_iso = datetime.now(timezone.utc).isoformat()
+    now_iso = datetime.now(UTC).isoformat()
 
     envelope = {
         "schema_version": "1",
@@ -227,7 +227,7 @@ def poll_repair_portline_jobs(
                 "event_id": str(raw_event.get("event_id") or uuid.uuid4()),
                 "job_ref": job_ref,
                 "event_type": raw_event.get("type") or raw_event.get("event_type"),
-                "occurred_at": raw_event.get("occurred_at") or raw_event.get("created_at") or datetime.now(timezone.utc).isoformat(),
+                "occurred_at": raw_event.get("occurred_at") or raw_event.get("created_at") or datetime.now(UTC).isoformat(),
                 "source": "portline",
                 "data": raw_event.get("payload") or raw_event.get("data") or {},
             }

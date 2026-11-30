@@ -2,7 +2,6 @@ from datetime import UTC, datetime, timedelta
 
 from app.rules.cross_system import CrossSystemView, evaluate_cross_system
 
-
 NOW = datetime(2026, 11, 29, 12, tzinfo=UTC)
 
 

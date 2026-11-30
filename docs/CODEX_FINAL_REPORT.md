@@ -20,7 +20,7 @@
 | 2. README architecture/docs | DONE | README contains real-vs-simulated boundary, all 9 outbound events, export/import Mermaid sequences, Windows stack/test commands, and provider-neutral limitations |
 | 3. ADRs | DONE | `docs/adr/ADR-004-fortline-portline.md`, `ADR-005-fail-closed-webhooks.md`, `ADR-006-outbox.md`, and `ADR-007-consumer-driven-contract.md` |
 | 4. GitHub Actions CI | DONE | `.github/workflows/ci.yml` has PostgreSQL 16 backend tests, Ruff, Docker build, frontend Vitest/build/tsc, and `sync-portline-contract.py --check` |
-| 5. Verification script/report | PARTIAL | `scripts/verify.ps1` now emits PASS/FAIL/BLOCKED; `tests/reports/VERIFICATION_REPORT.md` records PASS for SQLite/PostgreSQL/focused/frontend/contract checks and BLOCKED for Ruff locally (module unavailable) and browser (not run) |
+| 5. Verification script/report | PARTIAL | `scripts/verify.ps1` emits PASS/FAIL/BLOCKED; `tests/reports/VERIFICATION_REPORT.md` records PASS for SQLite/PostgreSQL/focused/frontend/contract/Ruff checks and BLOCKED for browser (not run) |
 | 6. Demo/free-tier notes | DONE | `docs/demo-script.md` has a timed 3-minute walkthrough and explicitly avoids hardcoded provider limits |
 | 7. Mapping-profile regression | DONE | Partial-profile alias bug documented in `docs/phase3/mapping-profile-regression.md`; focused regression/API/FDE run: `3 passed, 2 warnings in 4.59s` |
 | 8. Portline fix and real ETA scenarios | DONE | Running `portline-api` grep found `normalize_eta` at `/app/app/schemas/integration.py:110`; four live scenarios returned jobs `JOB-2026-000086`–`000089`, `created_through=portline_public_api`, `advanced=true`; Portline persisted ETA `2026-11-30` for each |
@@ -31,7 +31,7 @@ The required post-fix full SQLite run was executed once in the Linux test contai
 
 ## Remaining limitations
 
-Ruff was not executable in the host Python environment (`No module named ruff`), although the CI job is configured to run it. Browser verification was not run in this evidence snapshot. The combined Docker stack and backend/frontend/contract evidence otherwise completed successfully. Portline remains a separate sibling repository and was not edited.
+Ruff passes in the Linux container (`All checks passed!`); the host Python environment does not have Ruff installed. Browser verification was not run in this evidence snapshot. The combined Docker stack and backend/frontend/contract evidence otherwise completed successfully. Portline remains a separate sibling repository and was not edited.
 
 ## Run
 

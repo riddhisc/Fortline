@@ -2,8 +2,6 @@
 
 from __future__ import annotations
 
-import pytest
-
 
 def test_public_health_and_ready(client):
     res_health = client.get("/health")

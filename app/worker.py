@@ -1,9 +1,9 @@
 """Phase 3 database-backed worker entrypoint."""
 
+import logging
 import os
 import time
 import uuid
-import logging
 from datetime import UTC, datetime
 
 from sqlalchemy import text

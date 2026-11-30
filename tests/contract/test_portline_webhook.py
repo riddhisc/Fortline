@@ -37,7 +37,7 @@ def make_signed_headers(
     """Helper to serialize payload and generate signed headers."""
     raw_body = json.dumps(payload).encode("utf-8")
     t = int(time.time()) if timestamp is None else timestamp
-    to_sign = f"{t}.".encode("utf-8") + raw_body
+    to_sign = f"{t}.".encode() + raw_body
     sig = hmac.new(secret.encode("utf-8"), to_sign, hashlib.sha256).hexdigest()
     if corrupt_sig:
         sig = "0" * 64

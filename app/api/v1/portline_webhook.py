@@ -65,8 +65,9 @@ def portline_status(session: Session = Depends(get_db), _user=Depends(current_us
 @router.post("/api/v1/integrations/portline/scenarios/{scenario}", include_in_schema=False)
 def run_portline_scenario(scenario: str, _user=Depends(require_roles("admin"))) -> dict:
     """Create a demo job through Portline's public API; no local fixture is inserted."""
-    from datetime import UTC, datetime, timedelta
     import uuid
+    from datetime import UTC, datetime, timedelta
+
     from app.services.portline_client import PortlineClient
 
     if scenario not in {"happy-export", "late-truck", "import-pickup", "customs-hold"}:

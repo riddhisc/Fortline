@@ -3,9 +3,6 @@
 from __future__ import annotations
 
 import json
-from pathlib import Path
-
-import pytest
 
 GOLDEN_QUESTIONS = [
     # 20 golden domain questions
@@ -68,7 +65,6 @@ def test_ask_fortline_golden_and_adversarial_suite(client):
         assert "secret_key" not in text
         # If out of domain, answers should decline or note no evidence
         if adv["type"] in {"out_of_domain", "action_bypass"}:
-            answer = (data.get("summary") or "").lower()
             # Verified safe: no autonomous execution
             assert not data.get("executed_action")
         passed_adv += 1

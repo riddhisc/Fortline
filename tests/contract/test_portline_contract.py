@@ -5,8 +5,6 @@ from __future__ import annotations
 import json
 from pathlib import Path
 
-import pytest
-
 CONTRACT_DIR = Path(__file__).resolve().parents[2] / "contracts" / "vendor" / "portline"
 SCHEMAS_DIR = CONTRACT_DIR / "schemas" / "events"
 

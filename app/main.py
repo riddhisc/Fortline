@@ -48,6 +48,7 @@ def init_db() -> None:
 
 def document_worker_status() -> dict:
     from datetime import UTC, datetime
+
     from sqlalchemy import text
 
     session = get_session_factory()()
@@ -97,7 +98,7 @@ async def _portline_worker_loop(stop_event: asyncio.Event) -> None:
 
         try:
             await asyncio.wait_for(stop_event.wait(), timeout=outbox_interval)
-        except asyncio.TimeoutError:
+        except TimeoutError:
             pass
 
 
@@ -117,7 +118,7 @@ async def lifespan(_app: FastAPI):
         stop_event.set()
         try:
             await asyncio.wait_for(worker_task, timeout=5.0)
-        except (asyncio.TimeoutError, asyncio.CancelledError):
+        except (TimeoutError, asyncio.CancelledError):
             worker_task.cancel()
 
 

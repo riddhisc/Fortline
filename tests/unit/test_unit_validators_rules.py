@@ -8,13 +8,12 @@ from uuid import uuid4
 import pytest
 
 from app.rules.currency_mismatch import check as check_currency
-from app.rules.duplicate_invoice import check as check_duplicate_invoice
 from app.rules.invoice_packing_qty import check as check_qty
 from app.rules.invoice_total import check as check_total
 from app.rules.shipment_delayed import check as check_delayed
 from app.rules.types import EventView, LineView, RuleContext, ShipmentView
 from app.rules.weight_anomaly import check as check_weight
-from app.services.cleaning import parse_date, parse_number, sha256_text
+from app.services.cleaning import parse_date, parse_number
 from app.services.ingestion import _apply_map
 
 

@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import time
 import uuid
-from datetime import datetime, timezone
 from unittest.mock import MagicMock, patch
 
 import httpx
@@ -13,7 +12,7 @@ from sqlalchemy import select
 
 from app.core.config import get_settings
 from app.db.session import get_session_factory
-from app.models.entities import InboundEvent, OutboxEvent, PortlineJob, RoadLegSnapshot
+from app.models.entities import OutboxEvent, RoadLegSnapshot
 from app.services.portline_client import (
     CircuitBreaker,
     CircuitBreakerOpenError,
@@ -174,7 +173,7 @@ def test_outbox_dead_letter_and_replay(db_session):
     job_ref = "JOB-2026-000502"
     event_id = uuid.uuid4()
 
-    ev = enqueue_outbound_event(
+    enqueue_outbound_event(
         db_session,
         job_ref=job_ref,
         event_type="shipment.held",
@@ -252,6 +251,7 @@ def test_outbox_successful_dispatch_increments_attempts(db_session):
 
 def test_portline_worker_loop_execution():
     import asyncio
+
     from app.main import _portline_worker_loop
 
     stop_event = asyncio.Event()

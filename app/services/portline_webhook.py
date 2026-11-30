@@ -8,7 +8,7 @@ import json
 import re
 import time
 import uuid
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from functools import lru_cache
 from pathlib import Path
 
@@ -16,7 +16,6 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.entities import InboundEvent, Leg, PortlineJob, RoadLegSnapshot, Shipment, utcnow
 
@@ -58,8 +57,8 @@ def ensure_utc(dt: datetime | None) -> datetime | None:
     if dt is None:
         return None
     if dt.tzinfo is None:
-        return dt.replace(tzinfo=timezone.utc)
-    return dt.astimezone(timezone.utc)
+        return dt.replace(tzinfo=UTC)
+    return dt.astimezone(UTC)
 
 
 def parse_iso_datetime(value: str) -> datetime:
@@ -127,7 +126,7 @@ def verify_hmac_signature(
             status=401,
         )
 
-    to_sign = f"{ts}.".encode("utf-8") + raw_body
+    to_sign = f"{ts}.".encode() + raw_body
     expected_v1 = hmac.new(secret.encode("utf-8"), to_sign, hashlib.sha256).hexdigest()
 
     if not hmac.compare_digest(expected_v1, parts["v1"].lower()):
