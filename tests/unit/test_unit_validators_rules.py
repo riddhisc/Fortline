@@ -15,6 +15,7 @@ from app.rules.shipment_delayed import check as check_delayed
 from app.rules.types import EventView, LineView, RuleContext, ShipmentView
 from app.rules.weight_anomaly import check as check_weight
 from app.services.cleaning import parse_date, parse_number, sha256_text
+from app.services.ingestion import _apply_map
 
 
 def test_clean_date_indian_and_iso_formats():
@@ -24,6 +25,21 @@ def test_clean_date_indian_and_iso_formats():
     assert parse_date("") is None
     with pytest.raises(ValueError):
         parse_date("not-a-date")
+
+
+def test_saved_mapping_profile_fills_omitted_required_aliases():
+    """A partial saved profile must still use safe aliases from the uploaded CSV."""
+    headers = ["BL Number", "Supplier", "POD"]
+    rows = [{"BL Number": "BL-1", "Supplier": "Acme", "POD": "Mundra"}]
+
+    mapped = _apply_map(
+        headers,
+        rows,
+        {"reference_no": "BL Number"},
+        "shipments",
+    )
+
+    assert mapped == [{"reference_no": "BL-1", "supplier_name": "Acme", "destination_port": "Mundra"}]
 
 
 def test_clean_decimal_lakh_formatting_and_commas():
