@@ -41,6 +41,13 @@ def init_db() -> None:
                 full_name="NEXUS Administrator",
                 role="admin",
             ))
+        if session.scalar(select(User).where(User.email == settings.bootstrap_viewer_email.lower())) is None:
+            session.add(User(
+                email=settings.bootstrap_viewer_email.lower(),
+                password_hash=hash_password(settings.bootstrap_viewer_password),
+                full_name="Fortline Viewer",
+                role="viewer",
+            ))
         session.commit()
     finally:
         session.close()

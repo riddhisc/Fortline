@@ -1,6 +1,6 @@
 from functools import lru_cache
 
-from pydantic import field_validator
+from pydantic import field_validator, model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 
@@ -8,6 +8,7 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     database_url: str = "sqlite:///./nexus.db"
+    app_env: str = "development"
     api_key: str = "nexus-demo-key"
     demo_mode: bool = True
     llm_provider: str = "fake"
@@ -25,6 +26,8 @@ class Settings(BaseSettings):
     enable_simulator: bool = True
     bootstrap_admin_email: str = "admin@nexus.local"
     bootstrap_admin_password: str = "nexus-admin"
+    bootstrap_viewer_email: str = "viewer@nexus.local"
+    bootstrap_viewer_password: str = "nexus-viewer"
     max_upload_mb: int = 10
     max_pages: int = 20
     max_image_pixels: int = 40_000_000
@@ -49,6 +52,23 @@ class Settings(BaseSettings):
         if isinstance(value, str) and value.startswith("postgresql://"):
             return "postgresql+psycopg://" + value.removeprefix("postgresql://")
         return value
+
+    @model_validator(mode="after")
+    def validate_production_secrets(self) -> "Settings":
+        if self.app_env.lower() == "production":
+            required = {
+                "JWT_SECRET_KEY": self.jwt_secret_key,
+                "API_KEY": self.api_key,
+                "PORTLINE_INBOUND_API_KEY": self.portline_inbound_api_key,
+                "PORTLINE_TO_FORTLINE_SECRET": self.portline_to_fortline_secret,
+                "FORTLINE_TO_PORTLINE_SECRET": self.fortline_to_portline_secret,
+                "BOOTSTRAP_ADMIN_PASSWORD": self.bootstrap_admin_password,
+                "BOOTSTRAP_VIEWER_PASSWORD": self.bootstrap_viewer_password,
+            }
+            invalid = [name for name, value in required.items() if not value or value.startswith(("change-me", "nexus-demo", "nexus-admin", "nexus-viewer"))]
+            if invalid:
+                raise ValueError(f"Production secrets must be non-empty and non-default: {', '.join(invalid)}")
+        return self
     outbox_poll_interval_seconds: float = 2.0
     poll_repair_interval_seconds: float = 60.0
 
