@@ -60,7 +60,7 @@ function numberPhraseToDigits(words: string[]): string {
 }
 
 function spokenJobReference(text: string): string | null {
-  const explicit = text.match(/\bjob[-\s]?(\d{4})[-\s]?(\d{1,6})\b/i);
+  const explicit = text.match(/\bjob[-\s]?(\d{4})[-\s]?(\d{6})\b/i);
   if (explicit) return `JOB-${explicit[1]}-${explicit[2].padStart(6, "0")}`;
   const match = text.toLowerCase().match(/\bjob\b(.{1,100})/);
   if (!match) return null;
@@ -88,6 +88,7 @@ export function normalizeSpokenDigits(text: string): string {
     .replace(/\bdouble\s+zero\b/g, "00")
     .replace(/\boh\b|\bo\b/g, "0")
     .replace(/\b(one)\s+(eighty)\s+(six)\b/g, "186")
+    .replace(/\btwenty\s+twenty\s+six\b/g, "2026")
     .replace(/\btwenty\s+six\b/g, "26");
 }
 

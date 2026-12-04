@@ -25,17 +25,22 @@ const ambiguousKnown = [
 describe("voice evaluation set", () => {
   it("prints matching and tool-call readiness accuracy", () => {
     let correct = 0;
+    const failures: Array<{ utterance: string; expected: number; actual: number; parsed: ReturnType<typeof parseVoiceCommand> }> = [];
     for (const [utterance, expectedCandidates] of cases) {
-      const actual = parseVoiceCommand(utterance, known).candidates.length > 0 ? 1 : 0;
+      const parsed = parseVoiceCommand(utterance, known);
+      const actual = parsed.candidates.length > 0 ? 1 : 0;
       correct += actual === expectedCandidates ? 1 : 0;
+      if (actual !== expectedCandidates) failures.push({ utterance, expected: expectedCandidates, actual, parsed });
     }
     const ambiguous = parseVoiceCommand("which job uses container FRTNABC123", ambiguousKnown);
     const ambiguityCorrect = ambiguous.needsConfirmation && ambiguous.candidates.length === 2 ? 1 : 0;
+    if (!ambiguityCorrect) failures.push({ utterance: "which job uses container FRTNABC123", expected: 2, actual: ambiguous.candidates.length, parsed: ambiguous });
     const total = cases.length + 1;
     const accuracy = ((correct + ambiguityCorrect) / total) * 100;
+    for (const failure of failures) console.error(`VOICE_EVAL_FAILURE ${JSON.stringify(failure)}`);
     console.log(`Voice evaluation accuracy: ${correct + ambiguityCorrect}/${total} (${accuracy.toFixed(1)}%)`);
     console.log("Matched jobs are ready for get_job_journey + get_road_leg only after confirmation; unmatched jobs call no tools.");
     expect(cases.length + 1).toBeGreaterThanOrEqual(30);
-    expect(accuracy).toBeGreaterThanOrEqual(80);
+    expect(accuracy).toBeGreaterThanOrEqual(100);
   });
 });
