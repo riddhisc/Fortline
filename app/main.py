@@ -63,8 +63,11 @@ def document_worker_status() -> dict:
         row = session.execute(text("SELECT status, message, updated_at FROM worker_heartbeats WHERE worker_name = 'document'" )).first()
         if row is None:
             return {"status": "unknown", "message": "No document worker heartbeat recorded.", "updated_at": None}
-        age = (datetime.now(UTC) - row.updated_at).total_seconds() if row.updated_at else None
-        return {"status": row.status if age is None or age < 30 else "stale", "message": row.message, "updated_at": row.updated_at.isoformat() if row.updated_at else None}
+        updated_at = row.updated_at
+        if isinstance(updated_at, str):
+            updated_at = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
+        age = (datetime.now(UTC) - updated_at).total_seconds() if updated_at else None
+        return {"status": row.status if age is None or age < 30 else "stale", "message": row.message, "updated_at": updated_at.isoformat() if updated_at else None}
     except Exception as exc:
         return {"status": "error", "message": f"Unable to read document worker state: {exc}", "updated_at": None}
     finally:
