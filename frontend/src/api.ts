@@ -1,5 +1,7 @@
 export class ApiError extends Error {}
 
+const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+
 async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   const loginIfNeeded = async () => {
     if (path === "/auth/login" || path === "/auth/refresh") return;
@@ -18,7 +20,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
     headers.set("X-Actor", "authenticated-user");
     if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
-    return fetch(`/api/v1${path}`, { ...init, headers });
+    return fetch(`${API_BASE_URL}/api/v1${path}`, { ...init, headers });
   };
 
   let response = await send();
@@ -37,7 +39,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
 export const api = {
   health: async () => {
-    const response = await fetch("/health");
+    const response = await fetch(`${API_BASE_URL}/health`);
     if (!response.ok) throw new ApiError(`Health check failed (${response.status})`);
     return response.json() as Promise<{ status: string }>;
   },
