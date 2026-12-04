@@ -106,20 +106,28 @@ async def _portline_worker_loop(stop_event: asyncio.Event) -> None:
 async def lifespan(_app: FastAPI):
     init_db()
     settings = get_settings()
-    worker_task = None
+    worker_tasks = []
     stop_event = asyncio.Event()
 
-    if settings.enable_portline_worker:
-        worker_task = asyncio.create_task(_portline_worker_loop(stop_event))
+    if settings.run_workers_in_process:
+        logging.getLogger("fortline.startup").info("Starting in-process workers: document=1 portline=1")
+        from app.worker import document_worker_loop
+
+        worker_tasks.append(asyncio.create_task(document_worker_loop(stop_event)))
+        worker_tasks.append(asyncio.create_task(_portline_worker_loop(stop_event)))
+    elif settings.enable_portline_worker:
+        logging.getLogger("fortline.startup").info("Starting API-owned Portline worker: portline=1 document=0")
+        worker_tasks.append(asyncio.create_task(_portline_worker_loop(stop_event)))
 
     yield
 
-    if worker_task:
+    if worker_tasks:
         stop_event.set()
-        try:
-            await asyncio.wait_for(worker_task, timeout=5.0)
-        except (TimeoutError, asyncio.CancelledError):
-            worker_task.cancel()
+        for worker_task in worker_tasks:
+            try:
+                await asyncio.wait_for(worker_task, timeout=5.0)
+            except (TimeoutError, asyncio.CancelledError):
+                worker_task.cancel()
 
 
 app = FastAPI(title="NEXUS AI", version="0.1.0", lifespan=lifespan,

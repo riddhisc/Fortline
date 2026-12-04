@@ -40,6 +40,7 @@ class Settings(BaseSettings):
     fortline_to_portline_secret: str = ""
     fortline_public_url: str = "http://localhost:8000"
     enable_portline_worker: bool = False
+    run_workers_in_process: bool = False
     outbox_poll_interval_seconds: float = 2.0
     poll_repair_interval_seconds: float = 60.0
 

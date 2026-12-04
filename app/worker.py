@@ -1,6 +1,7 @@
 """Phase 3 database-backed worker entrypoint."""
 
 import logging
+import asyncio
 import os
 import time
 import uuid
@@ -52,9 +53,22 @@ def run_once(worker_id: str | None = None) -> bool:
 
 def main() -> None:
     worker_id = os.environ.get("WORKER_ID", f"worker-{uuid.uuid4()}")
+    logger.info("Starting standalone document worker id=%s", worker_id)
     while True:
         if not run_once(worker_id):
             time.sleep(1.0)
+
+
+async def document_worker_loop(stop_event: asyncio.Event, worker_id: str | None = None) -> None:
+    """Run the document worker inside the API process when Render has no worker service."""
+    worker_id = worker_id or os.environ.get("WORKER_ID", f"api-document-worker-{uuid.uuid4()}")
+    logger.info("Starting in-process document worker id=%s", worker_id)
+    while not stop_event.is_set():
+        run_once(worker_id)
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=1.0)
+        except TimeoutError:
+            pass
 
 
 if __name__ == "__main__":
