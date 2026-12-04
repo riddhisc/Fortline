@@ -12,8 +12,8 @@ from typing import Any
 from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
-from app.core.errors import AppError
 from app.core.config import get_settings
+from app.core.errors import AppError
 from app.models.entities import OutboxEvent, SyncRun, utcnow
 from app.services.portline_client import PortlineClient
 from app.services.portline_webhook import load_event_schema, process_inbound_portline_event

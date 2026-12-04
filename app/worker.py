@@ -1,7 +1,7 @@
 """Phase 3 database-backed worker entrypoint."""
 
-import logging
 import asyncio
+import logging
 import os
 import time
 import uuid
