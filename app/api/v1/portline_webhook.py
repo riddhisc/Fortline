@@ -30,6 +30,23 @@ def job_journey(job_ref: str, session: Session = Depends(get_db), _user=Depends(
     return get_job_journey(session, job_ref)
 
 
+@router.get("/api/integrations/portline/jobs", summary="List known Portline job references for lookup")
+@router.get("/api/v1/integrations/portline/jobs", include_in_schema=False)
+def known_portline_jobs(session: Session = Depends(get_db), _user=Depends(current_user)) -> list[dict]:
+    from sqlalchemy import select
+
+    from app.models.entities import PortlineJob, Shipment
+
+    jobs = session.scalars(select(PortlineJob).order_by(PortlineJob.job_ref)).all()
+    refs = [job.job_ref for job in jobs]
+    containers = {
+        row.job_ref: row.container_no
+        for row in session.scalars(select(Shipment).where(Shipment.job_ref.in_(refs))).all()
+        if row.container_no
+    }
+    return [{"job_ref": job.job_ref, "container_no": containers.get(job.job_ref)} for job in jobs]
+
+
 @router.get("/api/integrations/portline/status", summary="Check Portline health and sync status")
 @router.get("/api/v1/integrations/portline/status", include_in_schema=False)
 def portline_status(session: Session = Depends(get_db), _user=Depends(current_user)) -> dict:

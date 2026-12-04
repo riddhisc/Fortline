@@ -20,7 +20,13 @@ CAPABLE = (
 )
 
 
-def run_investigation(session: Session, question: str, actor: str, today: date | None = None) -> Investigation:
+def run_investigation(
+    session: Session,
+    question: str,
+    actor: str,
+    today: date | None = None,
+    voice_meta: dict | None = None,
+) -> Investigation:
     today = today or date.today()
     record = Investigation(question=question.strip(), asked_by=actor, status="running", planner_mode="keyword")
     session.add(record)
@@ -80,6 +86,13 @@ def run_investigation(session: Session, question: str, actor: str, today: date |
         "duration_ms": int((time.perf_counter() - started) * 1000),
         "note": "Document text and supplier names are stored as data and are not instructions.",
     }
+    if voice_meta is not None:
+        record.prompt_log["voice_request"] = {
+            **voice_meta,
+            "parsed_intent": plan.get("tools", []),
+            "tools_called": [call["name"] for call in plan["tools"]],
+            "latency_ms": record.prompt_log["duration_ms"],
+        }
     write_audit(
         session,
         actor=actor,

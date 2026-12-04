@@ -732,7 +732,10 @@ def investigate(
         raise AppError("empty_question", "Question is required.")
     if len(question) > 2000:
         raise AppError("question_too_long", "Question exceeds 2000 characters.")
-    record = run_investigation(session, question, actor)
+    voice_meta = payload.get("voice_meta")
+    if voice_meta is not None and not isinstance(voice_meta, dict):
+        raise AppError("invalid_voice_meta", "voice_meta must be an object.", status=422)
+    record = run_investigation(session, question, actor, voice_meta=voice_meta)
     return _investigation_dict(session, record)
 
 
