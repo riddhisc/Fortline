@@ -36,3 +36,17 @@ Ruff passes in the Linux container (`All checks passed!`); the host Python envir
 ## Run
 
 Use `scripts\dev-stack.ps1` or `scripts\demo-run.ps1` on Windows. Do not commit `.env`; configure the five Portline values there. Portline remains a separate sibling repository and was not edited.
+
+## Render/Neon deployment evidence (2026-12-05)
+
+| Check | Result | Real output |
+|---|---|---|
+| Focused deployment/reliability tests | PASS | `11 passed, 1 warning in 12.12s` |
+| Ruff | PASS | `All checks passed!` |
+| Full SQLite backend | PASS | `104 passed, 2 warnings in 100.98s (0:01:40)` |
+| Full PostgreSQL backend | PASS | `104 passed, 1 warning in 231.65s (0:03:51)` against separate disposable `fortline_test` database |
+| Frontend build | PASS | `npm run build` completed; Vite built in `26.66s` |
+| Docker/Render startup | PASS | Migrations completed; API started on `0.0.0.0:8099`; `/health` HTTP `200`; document worker `running` |
+| Worker ownership | PASS | Logs showed exactly one `Starting in-process workers: document=1 portline=1` and one in-process document-worker start; no standalone worker was launched |
+
+The Docker proof initially exposed and fixed two real issues: fresh SQLite migration replay attempted to recreate `legs`, and the unconstrained FastAPI dependency resolved a telemetry-incompatible release. The final rebuilt image passed the health proof. Full suites were run once each as requested; focused checks were rerun after the final startup fixes.
