@@ -1,0 +1,96 @@
+# Deploy Fortline on Render Free + Neon
+
+This guide deploys the Fortline repository only. It uses one Render Free Docker web service for the API, one Render static site for the frontend, and a Neon Postgres database. It does not require an LLM key or a new paid service. Existing Portline integration credentials are required only if Portline connectivity is enabled.
+
+## Render API service
+
+Create a **Web Service** from this repository with:
+
+| Setting | Value |
+|---|---|
+| Runtime | Docker |
+| Plan | Free |
+| Root Directory | `.` |
+| Dockerfile path | `./Dockerfile` |
+| Docker build context | `.` |
+| Health Check Path | `/health` |
+| Start command | Dockerfile `CMD`, which runs `scripts/start_api.py` |
+
+The startup script runs `alembic upgrade head`, retries database/migration connection failures for up to 60 seconds, then starts Uvicorn on `0.0.0.0:$PORT`. Render supplies `PORT`; do not replace it with a fixed port. `RUN_WORKERS_IN_PROCESS=true` starts the document worker, outbox dispatcher, and Portline poll repair inside this API process. Do not add a separate worker service on the free plan.
+
+## Render static site
+
+Create a **Static Site** from the same repository with:
+
+| Setting | Value |
+|---|---|
+| Root Directory | `.` |
+| Build Command | `cd frontend && npm ci && npm run build` |
+| Publish Directory | `frontend/dist` |
+| Environment variable | `VITE_API_URL=https://<your-api-service>.onrender.com` |
+| SPA rewrite | `/*` → `/index.html` |
+
+The rewrite is present in `render.yaml` and must also be configured in the Render static-site dashboard if the service is created manually. The frontend uses `VITE_API_URL` at build time; when it is absent, local Vite/Compose same-origin proxy behavior remains available.
+
+## Neon database
+
+1. Create a Neon project on the free plan and copy its pooled or direct connection string.
+2. Set the API service `DATABASE_URL` to the Neon string. Both forms are accepted: `postgresql://USER:PASSWORD@HOST/DB?sslmode=require` and `postgresql+psycopg://USER:PASSWORD@HOST/DB?sslmode=require`. Fortline converts the plain form to the psycopg dialect.
+3. Keep `sslmode=require` in the value.
+4. Deploy/redeploy the API. `scripts/start_api.py` runs all Alembic migrations before Uvicorn starts.
+5. Verify `/health`, then `/ready` after the first cold start.
+
+## API environment variables
+
+Set these in the Render API service. Values marked secret must be entered in Render's secret environment-variable UI and never committed.
+
+| Name | Example | Secret? |
+|---|---|---|
+| `APP_ENV` | `production` | No |
+| `DATABASE_URL` | `postgresql+psycopg://user:password@ep-xxx.neon.tech/fortline?sslmode=require` | Yes |
+| `API_KEY` | Render-generated random value | Yes |
+| `JWT_SECRET_KEY` | Render-generated random value | Yes |
+| `BOOTSTRAP_ADMIN_EMAIL` | `admin@your-company.example` | No |
+| `BOOTSTRAP_ADMIN_PASSWORD` | unique random password | Yes |
+| `BOOTSTRAP_VIEWER_EMAIL` | `viewer@your-company.example` | No |
+| `BOOTSTRAP_VIEWER_PASSWORD` | unique random password | Yes |
+| `CORS_ORIGINS` | `https://<your-static-site>.onrender.com` | No |
+| `RUN_WORKERS_IN_PROCESS` | `true` | No |
+| `DOCUMENT_STORAGE_PATH` | `/tmp/fortline-documents` | No |
+| `DEMO_MODE` | `false` | No |
+| `LLM_PROVIDER` | `fake` | No |
+| `PORTLINE_BASE_URL` | `https://<portline-host>` | No |
+| `PORTLINE_API_KEY` | existing Portline client key | Yes |
+| `FORTLINE_TO_PORTLINE_SECRET` | existing outbound signing secret | Yes |
+| `PORTLINE_TO_FORTLINE_SECRET` | existing inbound HMAC secret | Yes |
+| `PORTLINE_INBOUND_API_KEY` | existing inbound webhook key | Yes |
+| `PORTLINE_TIMEOUT_SECONDS` | `30` | No |
+| `OUTBOX_RETRY_WINDOW_SECONDS` | `180` | No |
+| `OUTBOX_MAX_ATTEMPTS` | `20` | No |
+
+The five Portline connection values are `PORTLINE_BASE_URL`, `PORTLINE_API_KEY`, `FORTLINE_TO_PORTLINE_SECRET`, `PORTLINE_TO_FORTLINE_SECRET`, and `PORTLINE_INBOUND_API_KEY`. If Portline is not configured, the rest of Fortline can still run with its read-only local/demo capabilities, but Portline-dependent screens will report unavailable rather than guessing.
+
+## Static-site environment variables
+
+| Name | Example | Secret? |
+|---|---|---|
+| `VITE_API_URL` | `https://fortline-api.onrender.com` | No |
+
+Do not put API keys, JWT secrets, database passwords, or Portline secrets in static-site variables: Vite embeds them into browser assets.
+
+## Documents and free-tier behavior
+
+Uploaded documents currently use `LocalStorage`, configured here as `/tmp/fortline-documents`. Render free instances have ephemeral local disk: files can disappear after sleep/restart/redeploy. The database metadata remains, and the API will show `file_missing` rather than silently inventing document content. Use this deployment for demo/testing storage only; durable document storage requires a future object-storage/database-backed implementation.
+
+Free services can sleep after inactivity and take about a minute to wake. The health check, migration retry, 30-second Portline timeout, in-process workers, and 180-second outbox retry window are designed for that behavior. They do not create an SLA or remove provider-specific runtime, storage, egress, or quota limits.
+
+## Verification
+
+```powershell
+cd C:\Users\riddh\OneDrive\Desktop\Projects\Nexus_fde
+git switch codex/voice-mode
+docker build -t fortline-api .
+docker run --rm -e PORT=8088 -e DATABASE_URL=postgresql://... fortline-api
+```
+
+For the complete final verification commands, use the focused and full-suite commands recorded in the final report. Never paste secret values into logs or screenshots.
