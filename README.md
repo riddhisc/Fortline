@@ -253,6 +253,12 @@ powershell -ExecutionPolicy Bypass -File .\scripts\verify.ps1 -SkipBrowser
 ```
 
 Honest limitations: the stack is a development/demo deployment, not a production SLA. It uses local Docker volumes, a single API process per service, seeded deterministic evidence, and configured shared secrets. External customs, carrier, vessel/AIS, email, and identity-provider integrations are not live. Provider free-tier quotas, sleep policies, bandwidth limits, and regional availability vary over time; validate the current provider terms before deploying.
+
+### Ask Fortline voice mode
+
+Ask Fortline voice mode is browser-native Web Speech API speech recognition and synthesis in `en-IN`. It has push-to-talk, an editable transcript, a typed fallback, read-back confirmation for speech-derived job IDs, explicit ambiguity/no-match handling, and a Stop speaking control. It reuses the existing read-only journey, road-leg, and exception tools; it does not add an LLM, paid speech provider, API key, or write tool.
+
+The final 32-utterance evaluation measured `28/32 (87.5%)` parser/matching accuracy. The set includes spoken digits, digit confusions, wrong job numbers, container IDs, Hinglish-style phrasing, and ambiguous cases. This is demo-quality parsing, not a production speech benchmark: browser recognition accuracy depends on microphone quality, accent, browser, network, and the browser's speech service. Unmatched or ambiguous IDs never trigger a guessed lookup. Run it with `powershell -ExecutionPolicy Bypass -File .\scripts\voice-evaluation.ps1`.
 Or inside Docker container:
 ```cmd
 docker exec -e TEST_DATABASE_URL="postgresql+psycopg://nexus:nexus@db:5432/nexus" nexus_fde-api-1 python -m pytest tests/contract/test_portline_webhook.py -v

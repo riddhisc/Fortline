@@ -75,8 +75,10 @@ function spokenJobReference(text: string): string | null {
 }
 
 function spokenContainer(text: string): string | null {
-  const explicit = text.match(/\b((?:cont(?:ainer)?|frtn)[-\s]?[a-z0-9-]{4,})\b/i);
-  if (explicit) return explicit[1].replace(/[\s-]/g, "").toUpperCase();
+  const explicit = text.match(/\bfrtn[-\s]?[a-z0-9-]{4,}\b/i);
+  if (explicit) return explicit[0].replace(/[\s-]/g, "").toUpperCase();
+  const labelled = text.match(/\bcontainer\s+([a-z0-9-]{4,})\b/i);
+  if (labelled) return labelled[1].replace(/[\s-]/g, "").toUpperCase();
   return null;
 }
 
