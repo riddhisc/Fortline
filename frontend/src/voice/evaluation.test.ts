@@ -15,7 +15,12 @@ const cases = [
   ["container FRTNXYZ999 delivered", 1], ["find shipment SHP-1001", 0], ["show me open exceptions", 0], ["why delayed at Mundra", 0],
   ["job 2026 000777", 0], ["container FRTNABC000", 0], ["what is job twenty twenty six zero zero zero zero two six", 1],
   ["show road leg for job 2026 000186", 1], ["is job 2026 000026 held", 1], ["look up the unknown container", 0],
+  ["bhai, job twenty twenty six double zero zero one eighty six ka status", 1], ["mujhe container FRTNABC123 ka update do", 1],
 ] as const;
+const ambiguousKnown = [
+  ...known,
+  { job_ref: "JOB-2026-000333", container_no: "FRTNABC123" },
+];
 
 describe("voice evaluation set", () => {
   it("prints matching and tool-call readiness accuracy", () => {
@@ -24,10 +29,13 @@ describe("voice evaluation set", () => {
       const actual = parseVoiceCommand(utterance, known).candidates.length > 0 ? 1 : 0;
       correct += actual === expectedCandidates ? 1 : 0;
     }
-    const accuracy = (correct / cases.length) * 100;
-    console.log(`Voice evaluation accuracy: ${correct}/${cases.length} (${accuracy.toFixed(1)}%)`);
+    const ambiguous = parseVoiceCommand("which job uses container FRTNABC123", ambiguousKnown);
+    const ambiguityCorrect = ambiguous.needsConfirmation && ambiguous.candidates.length === 2 ? 1 : 0;
+    const total = cases.length + 1;
+    const accuracy = ((correct + ambiguityCorrect) / total) * 100;
+    console.log(`Voice evaluation accuracy: ${correct + ambiguityCorrect}/${total} (${accuracy.toFixed(1)}%)`);
     console.log("Matched jobs are ready for get_job_journey + get_road_leg only after confirmation; unmatched jobs call no tools.");
-    expect(cases.length).toBeGreaterThanOrEqual(30);
+    expect(cases.length + 1).toBeGreaterThanOrEqual(30);
     expect(accuracy).toBeGreaterThanOrEqual(80);
   });
 });
