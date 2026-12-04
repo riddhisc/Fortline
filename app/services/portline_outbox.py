@@ -156,7 +156,10 @@ def dispatch_outbox_events(
                 exc,
             )
 
-            age_seconds = (utcnow() - ev.created_at).total_seconds() if ev.created_at else 0
+            created_at = ev.created_at
+            if created_at is not None and created_at.tzinfo is None:
+                created_at = created_at.replace(tzinfo=UTC)
+            age_seconds = (utcnow() - created_at).total_seconds() if created_at else 0
             if ev.attempts >= settings.outbox_max_attempts or age_seconds >= settings.outbox_retry_window_seconds:
                 ev.status = "dead_letter"
                 logger.error("Outbox event %s dead-lettered after %d attempts and %.1fs", ev.event_id, ev.attempts, age_seconds)
