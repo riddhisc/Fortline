@@ -53,8 +53,8 @@ export const api = {
   exceptionStats: () => request<{ by_status: Record<string, number>; total: number }>("/exceptions/stats"),
   ruleConfigs: () => request<RuleConfig[]>("/config/rules"),
   saveRuleConfigs: (rules: RuleConfig[]) => request<RuleConfig[]>("/config/rules", { method: "PUT", body: JSON.stringify({ rules }) }),
-  investigate: (question: string) =>
-    request<Investigation>("/investigate", { method: "POST", body: JSON.stringify({ question }) }),
+  investigate: (question: string, voiceMeta?: Record<string, unknown>) =>
+    request<Investigation>("/investigate", { method: "POST", body: JSON.stringify({ question, ...(voiceMeta ? { voice_meta: voiceMeta } : {}) }) }),
   investigation: (id: string) => request<Investigation>(`/investigations/${id}`),
   proposeInvestigation: (id: string) =>
     request<Action>(`/investigations/${id}/propose-action`, { method: "POST" }),
@@ -75,6 +75,7 @@ export const api = {
   portlineStatus: () => request<PortlineStatus>("/integrations/portline/status"),
   runScenario: (scenario: string) => request<{ scenario: string; job_ref: string; created_through: string }>(`/integrations/portline/scenarios/${scenario}`, { method: "POST" }),
   journey: (jobRef: string) => request<Journey>(`/jobs/${encodeURIComponent(jobRef)}/journey`),
+  knownPortlineJobs: () => request<KnownPortlineJob[]>("/integrations/portline/jobs"),
   getMode: () => request<{ mode: string; break_it: boolean }>("/integration/mode"),
   setMode: (payload: { break_it?: boolean; mode?: string }) =>
     request<{ mode: string; break_it: boolean }>("/integration/mode", {
@@ -183,6 +184,7 @@ export type DocumentRow = {
 };
 export type DocumentDetail = DocumentRow & { pages: DocumentPage[] };
 export type JobRow = DocumentJob & { document_id: string; locked_by: string | null; locked_at: string | null; duration_ms: number | null };
+export type KnownPortlineJob = { job_ref: string; container_no: string | null };
 
 export type Claim = {
   text: string;
