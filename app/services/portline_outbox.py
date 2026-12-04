@@ -13,6 +13,7 @@ from sqlalchemy import or_, select
 from sqlalchemy.orm import Session
 
 from app.core.errors import AppError
+from app.core.config import get_settings
 from app.models.entities import OutboxEvent, SyncRun, utcnow
 from app.services.portline_client import PortlineClient
 from app.services.portline_webhook import load_event_schema, process_inbound_portline_event
@@ -101,6 +102,7 @@ def dispatch_outbox_events(
 ) -> int:
     """Dispatch pending outbox events with exponential backoff, jitter, and dead-letter queue."""
     client = client or PortlineClient()
+    settings = get_settings()
     now = utcnow()
 
     # Query pending events that are ready to attempt
@@ -154,11 +156,12 @@ def dispatch_outbox_events(
                 exc,
             )
 
-            if ev.attempts >= 5:
+            age_seconds = (utcnow() - ev.created_at).total_seconds() if ev.created_at else 0
+            if ev.attempts >= settings.outbox_max_attempts or age_seconds >= settings.outbox_retry_window_seconds:
                 ev.status = "dead_letter"
-                logger.error("Outbox event %s dead-lettered after %d attempts", ev.event_id, ev.attempts)
+                logger.error("Outbox event %s dead-lettered after %d attempts and %.1fs", ev.event_id, ev.attempts, age_seconds)
             else:
-                backoff = (2 ** ev.attempts) * 0.5 + random.uniform(0.01, 0.1)
+                backoff = min(30.0, (2 ** ev.attempts) * 0.5) + random.uniform(0.01, 0.1)
                 ev.next_retry_at = utcnow() + timedelta(seconds=backoff)
 
             session.add(

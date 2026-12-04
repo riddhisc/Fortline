@@ -71,6 +71,10 @@ class Settings(BaseSettings):
         return self
     outbox_poll_interval_seconds: float = 2.0
     poll_repair_interval_seconds: float = 60.0
+    portline_timeout_seconds: float = 5.0
+    portline_max_retries: int = 3
+    outbox_retry_window_seconds: int = 120
+    outbox_max_attempts: int = 5
 
     @property
     def cors_origin_list(self) -> list[str]:

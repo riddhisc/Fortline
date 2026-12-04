@@ -93,16 +93,16 @@ class PortlineClient:
         base_url: str | None = None,
         api_key: str | None = None,
         secret: str | None = None,
-        timeout: float = 5.0,
-        max_retries: int = 3,
+        timeout: float | None = None,
+        max_retries: int | None = None,
         circuit_breaker: CircuitBreaker | None = None,
     ):
         settings = get_settings()
         self.base_url = (base_url or settings.portline_base_url).rstrip("/")
         self.api_key = api_key or settings.portline_api_key
         self.secret = secret or settings.fortline_to_portline_secret
-        self.timeout = timeout
-        self.max_retries = max_retries
+        self.timeout = timeout if timeout is not None else settings.portline_timeout_seconds
+        self.max_retries = max_retries if max_retries is not None else settings.portline_max_retries
         self.circuit_breaker = circuit_breaker or _GLOBAL_CIRCUIT_BREAKER
 
     def _sign_request(
