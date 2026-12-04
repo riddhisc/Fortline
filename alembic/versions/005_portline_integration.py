@@ -38,6 +38,14 @@ def upgrade() -> None:
         except Exception:
             pass
 
+    # The initial migration intentionally uses current metadata create_all for
+    # compatibility with the prototype. On a fresh database that means the
+    # current Portline tables already exist before this historical migration is
+    # replayed. Preserve them instead of attempting to create legs twice.
+    existing = set(sa.inspect(bind).get_table_names())
+    if {"portline_jobs", "legs", "road_leg_snapshot", "outbox_events", "inbound_events"}.issubset(existing):
+        return
+
     # 2. Create logistics `jobs` table
     op.create_table(
         "jobs",
