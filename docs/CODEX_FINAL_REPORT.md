@@ -50,3 +50,14 @@ Use `scripts\dev-stack.ps1` or `scripts\demo-run.ps1` on Windows. Do not commit 
 | Worker ownership | PASS | Logs showed exactly one `Starting in-process workers: document=1 portline=1` and one in-process document-worker start; no standalone worker was launched |
 
 The Docker proof initially exposed and fixed two real issues: fresh SQLite migration replay attempted to recreate `legs`, and the unconstrained FastAPI dependency resolved a telemetry-incompatible release. The final rebuilt image passed the health proof. Full suites were run once each as requested; focused checks were rerun after the final startup fixes.
+
+## GitHub/Render closeout (2026-12-05)
+
+| Part | Status | Evidence |
+|---|---|---|
+| 1. GitHub Actions | PARTIAL | Local reproduction: contract check originally failed with 21 stale files because the sibling Portline checkout is absent on runners; Ruff failed on `app/investigation/verifier.py:21`; frontend Vitest passed 9 tests and Vite build passed, while Windows `npm ci` hit an `EPERM` lock in `node_modules`. Commit `75be810` adds the vendored `SHA256SUMS` fallback, fixes Ruff, makes verification UTF-8/timeout-safe, and adds Postgres env plus contract freshness to `verify.yml`. Docker/Linux reproduction was blocked because the Docker API was inaccessible from this shell. |
+| 2. Render Blueprint | DONE | `render` CLI was not installed (`render CLI: NOT INSTALLED`); manual review confirmed Docker API, `scripts/start_api.py` Docker CMD, `/health`, static build/publish paths, SPA rewrite, build-time `VITE_API_URL`, and all five Portline variables. `docs/DEPLOY_RENDER.md` now includes the remaining config variables and uses `main` in Windows commands. Commit `b45b3dc`. |
+| 3. Production-style proof | PARTIAL | Neon-style normalization real output: `postgresql+psycopg://user:pass@ep-example.neon.tech/db?sslmode=require`; startup log real output: `Database migrations completed` and `Starting Fortline API on 0.0.0.0:8765`. Socket binding was blocked by the managed Windows environment (`An attempt was made to access a socket in a way forbidden by its access permissions`), and no local Postgres/Docker service was available, so `/health`, viewer login, and webhook 401 could not be completed here. |
+| 4. Go-live docs | DONE | Added [`docs/GO_LIVE.md`](GO_LIVE.md) with click-by-click Render/Neon setup, Windows `cmd.exe` commands, blank paste sheet, Portline connection checklist, and honest free-tier limitations. Added placeholder Live demo URLs to README. |
+
+No secrets were added to git and nothing was pushed. The exact Windows commands for a full proof after Docker Desktop is reachable are in `docs/DEPLOY_RENDER.md` and `docs/GO_LIVE.md`.

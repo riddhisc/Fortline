@@ -136,6 +136,15 @@ Confirmed is green with a check and the word Confirmed. Hypothesis is amber with
 - Frontend: `frontend/vercel.json` (set `VITE_API_URL` to the API origin for production builds, or keep the Vite proxy in local dev).
 - OpenAPI types: `cd frontend && npm run gen:api` (API must be running), or from the checked-in `frontend/openapi.json`.
 
+## Live demo
+
+- API: `https://<fortline-api-url>`
+- Web: `https://<fortline-static-site-url>`
+- Setup checklist: [`docs/GO_LIVE.md`](docs/GO_LIVE.md)
+
+These are placeholders until a deployment is created. Do not replace them with credentials or commit
+secret environment values.
+
 ## Limitations
 
 - The default writer is a template over the tool rows, so the demo runs with no API key. Set `LLM_PROVIDER=groq` and `LLM_API_KEY` to use Groq for text. Detection still does not call a model.
