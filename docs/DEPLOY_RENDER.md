@@ -59,6 +59,12 @@ Set these in the Render API service. Values marked secret must be entered in Ren
 | `DOCUMENT_STORAGE_PATH` | `/tmp/fortline-documents` | No |
 | `DEMO_MODE` | `false` | No |
 | `LLM_PROVIDER` | `fake` | No |
+| `LLM_API_KEY` | blank when using `fake` | Yes |
+| `LLM_MODEL` | provider model name | No |
+| `APP_NAME` | `NEXUS AI` (checked-in default) | No |
+| `FORTLINE_PUBLIC_URL` | `https://<your-api-service>.onrender.com` | No |
+| `ENABLE_SIMULATOR` | `false` | No |
+| `ENABLE_PORTLINE_WORKER` | `false` when `RUN_WORKERS_IN_PROCESS=true` | No |
 | `PORTLINE_BASE_URL` | `https://<portline-host>` | No |
 | `PORTLINE_API_KEY` | existing Portline client key | Yes |
 | `FORTLINE_TO_PORTLINE_SECRET` | existing outbound signing secret | Yes |
@@ -67,6 +73,13 @@ Set these in the Render API service. Values marked secret must be entered in Ren
 | `PORTLINE_TIMEOUT_SECONDS` | `30` | No |
 | `OUTBOX_RETRY_WINDOW_SECONDS` | `180` | No |
 | `OUTBOX_MAX_ATTEMPTS` | `20` | No |
+
+Optional tuning variables are also read from `app/core/config.py`: `SYNC_BACKOFF_SECONDS`,
+`SYNC_TIMEOUT_SECONDS`, `MAX_UPLOAD_BYTES`, `JWT_ALGORITHM`, `ACCESS_TOKEN_MINUTES`,
+`REFRESH_TOKEN_DAYS`, `MAX_UPLOAD_MB`, `MAX_PAGES`, `MAX_IMAGE_PIXELS`, `WORKER_LOCK_SECONDS`,
+`WORKER_POLL_SECONDS`, `WORKER_STAGE_TIMEOUT_SECONDS`, `OUTBOX_POLL_INTERVAL_SECONDS`,
+`POLL_REPAIR_INTERVAL_SECONDS`, and `PORTLINE_MAX_RETRIES`. Leave these at their checked-in
+defaults unless a deployment-specific tuning change is deliberate.
 
 The five Portline connection values are `PORTLINE_BASE_URL`, `PORTLINE_API_KEY`, `FORTLINE_TO_PORTLINE_SECRET`, `PORTLINE_TO_FORTLINE_SECRET`, and `PORTLINE_INBOUND_API_KEY`. If Portline is not configured, the rest of Fortline can still run with its read-only local/demo capabilities, but Portline-dependent screens will report unavailable rather than guessing.
 
@@ -88,7 +101,7 @@ Free services can sleep after inactivity and take about a minute to wake. The he
 
 ```powershell
 cd C:\Users\riddh\OneDrive\Desktop\Projects\Nexus_fde
-git switch codex/voice-mode
+git switch main
 docker build -t fortline-api .
 docker run --rm -e PORT=8088 -e DATABASE_URL=postgresql://... fortline-api
 ```
