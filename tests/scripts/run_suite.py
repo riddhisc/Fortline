@@ -57,15 +57,33 @@ def run_suite(suite: str, quick: bool = False) -> dict:
     else:
         raise ValueError(f"Unknown suite: {suite}")
 
-    proc = subprocess.run(cmd, cwd=str(cwd), capture_output=True, text=True, shell=(sys.platform == "win32" and cmd[0] in {"npm", "npx"}))
+    try:
+        proc = subprocess.run(
+            cmd,
+            cwd=str(cwd),
+            capture_output=True,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+            timeout=90 if suite in {"lint", "typecheck", "frontend-unit"} else 180,
+            shell=(sys.platform == "win32" and cmd[0] in {"npm", "npx"}),
+        )
+        output = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
+        returncode = proc.returncode
+    except subprocess.TimeoutExpired as exc:
+        parts = []
+        for part in (exc.stdout, exc.stderr):
+            if part:
+                parts.append(part.decode("utf-8", errors="replace") if isinstance(part, bytes) else part)
+        output = "\n".join(parts) + f"\nTIMEOUT: {suite} exceeded its verification timeout"
+        returncode = 124
     duration = round(time.perf_counter() - start, 2)
-    output = (proc.stdout or "") + ("\n" + proc.stderr if proc.stderr else "")
     blocked = "Application Control policy has blocked" in output or "EPERM" in output
 
     result = {
         "suite": suite,
-        "status": "BLOCKED" if blocked else ("PASS" if proc.returncode == 0 else "FAIL"),
-        "returncode": proc.returncode,
+        "status": "BLOCKED" if blocked else ("PASS" if returncode == 0 else "FAIL"),
+        "returncode": returncode,
         "duration_s": duration,
         "output_tail": "\n".join(output.strip().splitlines()[-25:]),
     }

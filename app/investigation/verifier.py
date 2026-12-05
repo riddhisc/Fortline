@@ -18,7 +18,7 @@ def _norm(value: str) -> str:
 def _numbers_in(value, found: set[str]) -> None:
     if isinstance(value, bool) or value is None:
         return
-    if isinstance(value, (int, float)):
+    if isinstance(value, int | float):
         found.add(_norm(str(value)))
         return
     if isinstance(value, str):

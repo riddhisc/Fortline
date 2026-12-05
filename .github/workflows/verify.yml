@@ -34,6 +34,8 @@ jobs:
       - name: Install frontend dependencies
         working-directory: frontend
         run: npm ci
+      - name: Contract freshness
+        run: python scripts/sync-portline-contract.py --check
       - name: Run verification script
         run: python tests/scripts/run_all.py --skip-browser
       - name: Generate test coverage
@@ -43,6 +45,11 @@ jobs:
         with:
           name: verification-reports
           path: tests/reports/
+    env:
+      DATABASE_URL: postgresql+psycopg://nexus:nexus@localhost:5432/nexus
+      API_KEY: test-key
+      DEMO_MODE: "true"
+      LLM_PROVIDER: fake
 
   browser-verification:
     runs-on: ubuntu-latest
