@@ -3,7 +3,14 @@ from fastapi.testclient import TestClient
 from app.core.security import current_user
 from app.main import app
 
-PUBLIC = {"/health", "/ready", "/api/v1/auth/login", "/api/v1/auth/refresh"}
+# The Portline webhook is not a login route: it is authenticated by an API key and an HMAC signature.
+PUBLIC = {
+    "/health",
+    "/ready",
+    "/api/v1/auth/login",
+    "/api/v1/auth/refresh",
+    "/api/v1/integrations/portline/events",
+}
 
 
 def _requires(dependant, target):
