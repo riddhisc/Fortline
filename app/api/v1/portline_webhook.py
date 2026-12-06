@@ -181,6 +181,7 @@ async def receive_portline_event(
 )
 def list_outbox_events(
     session: Session = Depends(get_db),
+    _user=Depends(require_roles("admin")),
     status_filter: str | None = None,
     limit: int = 50,
 ) -> list[dict]:
@@ -218,6 +219,7 @@ def list_outbox_events(
 def replay_outbox(
     event_id: str,
     session: Session = Depends(get_db),
+    _user=Depends(require_roles("admin")),
 ) -> dict:
     import uuid
 
@@ -244,6 +246,7 @@ def replay_outbox(
 )
 def trigger_poll_repair(
     session: Session = Depends(get_db),
+    _user=Depends(require_roles("admin")),
 ) -> dict:
     from app.services.portline_outbox import poll_repair_portline_jobs
 

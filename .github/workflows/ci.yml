@@ -100,7 +100,7 @@ jobs:
           LLM_PROVIDER: fake
           DATABASE_URL: postgresql+psycopg://nexus:nexus@localhost:5432/nexus
           VITE_API_PROXY: http://127.0.0.1:8010
-        run: npm run test:e2e
+        run: npm run test:e2e -- --workers=1
       - name: Debug document pipeline
         if: failure()
         env:
