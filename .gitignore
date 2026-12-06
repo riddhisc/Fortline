@@ -19,3 +19,9 @@ tests/reports/*
 !tests/reports/VERIFICATION_REPORT.md
 
 !app/storage/
+.env.*
+!.env.example
+*.pem
+*.key
+golive.txt
+secrets/
