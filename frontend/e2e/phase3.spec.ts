@@ -12,7 +12,8 @@ test("upload document and inspect parsed text", async ({ page }) => {
   await expect(page.getByText("Uploaded and queued for processing.")).toBeVisible({ timeout: 30_000 });
   await expect(page.getByText("commercial_invoice_1page.pdf")).toBeVisible();
   await expect(async () => {
-    await page.getByText("commercial_invoice_1page.pdf").click();
+    await page.reload();
+    await page.getByRole("table").getByText("commercial_invoice_1page.pdf").click();
     await expect(page.getByText("Page 1 · text")).toBeVisible({ timeout: 5_000 });
   }).toPass({ timeout: 60_000 });
   await expect(page.getByText("Invoice No: INV-SYN-1001")).toBeVisible();
