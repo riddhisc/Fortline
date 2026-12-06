@@ -64,6 +64,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
+      - name: Put Python on PATH
+        run: echo "$pythonLocation/bin" >> "$GITHUB_PATH"
       - name: Install backend & frontend
         run: |
           pip install -e ".[dev]"

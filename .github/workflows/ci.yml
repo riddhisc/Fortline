@@ -116,3 +116,18 @@ jobs:
                   for r in c.execute(text("select * from " + t + " limit 20")):
                       print(str(dict(r._mapping))[:500])
           PY
+          echo "== ERROR CONTEXT"
+          cat frontend/test-results/*/error-context.md || true
+          python - <<'PY'
+          import os
+          from sqlalchemy import create_engine, inspect, text
+          e = create_engine(os.environ["DATABASE_URL"])
+          for t in inspect(e).get_table_names():
+              if "document" in t or "page" in t:
+                  with e.connect() as c:
+                      n = c.execute(text("select count(*) from " + t)).scalar()
+                      print("== COUNT", t, n)
+                      if t != "document_jobs":
+                          for r in c.execute(text("select * from " + t + " limit 3")):
+                              print(str(dict(r._mapping))[:400])
+          PY
