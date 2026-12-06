@@ -25,6 +25,8 @@ def test_registered_routes_require_auth_outside_public_allowlist():
             continue
         if route.path == "/docs" or route.path == "/redoc" or route.path == "/openapi.json":
             continue
+        if route.path.endswith("/integrations/portline/events"):
+            continue  # signed webhook: API key + HMAC, not a login token
         ok = _requires(route.dependant, current_user)
         assert ok, f"Route lacks auth dependency: {route.path}"
 
