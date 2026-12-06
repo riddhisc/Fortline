@@ -101,3 +101,18 @@ jobs:
           DATABASE_URL: postgresql+psycopg://nexus:nexus@localhost:5432/nexus
           VITE_API_PROXY: http://127.0.0.1:8010
         run: npm run test:e2e
+      - name: Debug document pipeline
+        if: failure()
+        env:
+          DATABASE_URL: postgresql+psycopg://nexus:nexus@localhost:5432/nexus
+        run: |
+          python - <<'PY'
+          import os
+          from sqlalchemy import create_engine, text
+          e = create_engine(os.environ["DATABASE_URL"])
+          with e.connect() as c:
+              for t in ("worker_heartbeats", "document_jobs"):
+                  print("== TABLE", t)
+                  for r in c.execute(text("select * from " + t + " limit 20")):
+                      print(str(dict(r._mapping))[:500])
+          PY
