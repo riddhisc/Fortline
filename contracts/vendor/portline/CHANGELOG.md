@@ -1,5 +1,9 @@
 # Changelog - Portline Contracts
 
+## [Unreleased]
+### Changed
+- OpenAPI freshness checks now compare API paths and schema properties, ignoring FastAPI patch-version metadata.
+
 ## [1.0.0] - 2026-11-26
 ### Added
 - Standardized event envelope schema (`schema_version: "1"`).
