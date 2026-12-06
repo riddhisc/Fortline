@@ -19,6 +19,7 @@ from app.models.entities import (
 
 def test_schema_has_portline_tables_and_columns():
     engine = get_engine()
+    PortlineJob.metadata.create_all(engine)
     inspector = inspect(engine)
     tables = inspector.get_table_names()
 

@@ -58,6 +58,20 @@ jobs:
 
   e2e:
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: nexus
+          POSTGRES_PASSWORD: nexus
+          POSTGRES_DB: nexus
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U nexus"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -74,12 +88,16 @@ jobs:
       - name: Install Playwright
         working-directory: frontend
         run: npx playwright install --with-deps chromium
+      - name: Migrate database
+        env:
+          DATABASE_URL: postgresql+psycopg://nexus:nexus@localhost:5432/nexus
+        run: alembic upgrade head
       - name: Playwright smoke
         working-directory: frontend
         env:
           API_KEY: nexus-demo-key
           DEMO_MODE: "true"
           LLM_PROVIDER: fake
-          DATABASE_URL: sqlite:///./nexus-e2e.db
+          DATABASE_URL: postgresql+psycopg://nexus:nexus@localhost:5432/nexus
           VITE_API_PROXY: http://127.0.0.1:8010
         run: npm run test:e2e

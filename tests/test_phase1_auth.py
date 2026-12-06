@@ -6,14 +6,20 @@ from app.main import app
 PUBLIC = {"/health", "/ready", "/api/v1/auth/login", "/api/v1/auth/refresh"}
 
 
+def _requires(dependant, target):
+    return any(
+        dep.call is target or _requires(dep, target) for dep in dependant.dependencies
+    )
+
+
 def test_registered_routes_require_auth_outside_public_allowlist():
     for route in app.routes:
         if not getattr(route, "path", "") or route.path in PUBLIC:
             continue
         if route.path == "/docs" or route.path == "/redoc" or route.path == "/openapi.json":
             continue
-        dependency_calls = {dependency.call for dependency in route.dependant.dependencies}
-        assert current_user in dependency_calls, f"Route lacks auth dependency: {route.path}"
+        ok = _requires(route.dependant, current_user)
+        assert ok, f"Route lacks auth dependency: {route.path}"
 
 
 def test_public_health_and_login_are_reachable_without_token(monkeypatch, tmp_path):

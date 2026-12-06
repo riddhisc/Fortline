@@ -9,7 +9,7 @@ test("upload map ask approve smoke", async ({ page }) => {
   await page.getByRole("button", { name: "Load demo data" }).click();
   await expect(page.getByText("Demo data is loaded")).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Ask", exact: true }).click();
-  await expect(page.getByText("18 of 40 Mundra shipments")).toBeVisible({ timeout: 60_000 });
+  await expect(page.getByText("18 of 40 Mundra shipments").first()).toBeVisible({ timeout: 60_000 });
   await page.getByRole("button", { name: "Draft email" }).click();
   await expect(page.getByText("Draft saved")).toBeVisible({ timeout: 30_000 });
 
