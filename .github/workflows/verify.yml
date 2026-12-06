@@ -64,8 +64,13 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: "20"
-      - name: Put Python on PATH
-        run: echo "$pythonLocation/bin" >> "$GITHUB_PATH"
+      - name: Set up Python venv with pip
+        run: |
+          export DEBIAN_FRONTEND=noninteractive
+          apt-get update -qq
+          apt-get install -y -qq python3-pip python3-venv
+          python3 -m venv /opt/venv
+          echo "/opt/venv/bin" >> "$GITHUB_PATH"
       - name: Install backend & frontend
         run: |
           pip install -e ".[dev]"
