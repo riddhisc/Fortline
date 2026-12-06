@@ -24,6 +24,7 @@ export default defineConfig({
         API_KEY: "nexus-demo-key",
         DEMO_MODE: "true",
         LLM_PROVIDER: "fake",
+        RUN_WORKERS_IN_PROCESS: "true",
         DATABASE_URL: process.env.DATABASE_URL || "sqlite:///./nexus-e2e.db",
       },
     },

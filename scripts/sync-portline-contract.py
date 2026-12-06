@@ -17,7 +17,7 @@ MANIFEST = DEST / "SHA256SUMS"
 
 def _manifest_lines() -> list[str]:
     lines = []
-    for path in sorted(DEST.rglob("*")):
+    for path in sorted(DEST.rglob("*"), key=lambda p: p.relative_to(DEST).as_posix()):
         if path.is_file() and path != MANIFEST:
             digest = hashlib.sha256(path.read_bytes()).hexdigest()
             lines.append(f"{digest}  {path.relative_to(DEST).as_posix()}")
