@@ -1,0 +1,32 @@
+from pathlib import Path
+
+from app.core.config import get_settings
+
+
+class LocalStorage:
+    def __init__(self, root: str | None = None):
+        self.root = Path(root or get_settings().document_storage_path).resolve()
+        self.root.mkdir(parents=True, exist_ok=True)
+
+    def path(self, key: str) -> Path:
+        candidate = (self.root / key).resolve()
+        if self.root not in candidate.parents:
+            raise ValueError("Storage key escapes the document storage root")
+        return candidate
+
+    def put(self, key: str, data: bytes) -> None:
+        target = self.path(key)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.write_bytes(data)
+
+    def read(self, key: str) -> bytes:
+        return self.path(key).read_bytes()
+
+    def delete(self, key: str) -> None:
+        target = self.path(key)
+        if target.exists():
+            target.unlink()
+
+
+def get_storage() -> LocalStorage:
+    return LocalStorage()

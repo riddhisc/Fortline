@@ -17,3 +17,5 @@ frontend/src/api/schema.d.ts
 htmlcov/
 tests/reports/*
 !tests/reports/VERIFICATION_REPORT.md
+
+!app/storage/
