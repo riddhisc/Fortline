@@ -18,8 +18,10 @@ def test_production_refuses_default_or_empty_secrets():
 
 def test_render_blueprint_is_docker_static_and_in_process():
     blueprint = Path("render.yaml").read_text(encoding="utf-8")
-    assert "env: docker" in blueprint
-    assert "type: static_site" in blueprint
+    assert "runtime: docker" in blueprint
+    assert "runtime: static" in blueprint
+    assert "type: static_site" not in blueprint  # Render rejects this old type
+    assert "env: docker" not in blueprint  # replaced by runtime: docker
     assert "RUN_WORKERS_IN_PROCESS" in blueprint
     assert "healthCheckPath: /health" in blueprint
     assert "source: \"/*\"" in blueprint

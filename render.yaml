@@ -1,7 +1,7 @@
 services:
   - type: web
     name: fortline-api
-    env: docker
+    runtime: docker
     plan: free
     rootDir: .
     dockerfilePath: ./Dockerfile
@@ -50,8 +50,9 @@ services:
         value: "180"
       - key: OUTBOX_MAX_ATTEMPTS
         value: "20"
-  - type: static_site
+  - type: web
     name: fortline-web
+    runtime: static
     rootDir: .
     buildCommand: cd frontend && npm ci && npm run build
     staticPublishPath: ./frontend/dist
