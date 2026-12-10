@@ -2,7 +2,7 @@ import { NavLink, Navigate, Route, Routes } from "react-router-dom";
 import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, AlertTriangle, ArrowUpRight, Bot, Boxes, FileText, LayoutDashboard, PlugZap, Route as RouteIcon, Moon, Settings2, ShieldCheck, Sun } from "lucide-react";
-import { AUTH_REQUIRED_EVENT, api } from "./api";
+import { AUTH_REQUIRED_EVENT, api, logout, needsSignInUpfront } from "./api";
 import { LoginPage } from "./pages/Login";
 import { useTheme } from "./theme";
 import { ApprovalsPage } from "./pages/Approvals";
@@ -32,7 +32,7 @@ const links = [
 export function App() {
   const { theme, toggle } = useTheme();
   const queryClient = useQueryClient();
-  const [authRequired, setAuthRequired] = useState(false);
+  const [authRequired, setAuthRequired] = useState(needsSignInUpfront);
   useEffect(() => {
     const open = () => setAuthRequired(true);
     window.addEventListener(AUTH_REQUIRED_EVENT, open);
@@ -47,6 +47,28 @@ export function App() {
   });
   const pending = useQuery({ queryKey: ["actions"], queryFn: api.actions, enabled: health.isSuccess });
   const pendingCount = (pending.data || []).filter((action) => action.status === "pending").length;
+
+  const themeToggle = (
+    <button type="button" onClick={toggle} className="theme-toggle" aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>{theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}<span className="hidden sm:inline">{theme === "dark" ? "Light" : "Dark"}</span></button>
+  );
+  const afterLogin = () => { setAuthRequired(false); queryClient.clear(); };
+
+  // Signed out: show only the sign-in page, with no sidebar, top bar or workspace content.
+  if (authRequired) {
+    return (
+      <div className="fortline-shell flex min-h-screen flex-col items-center justify-center p-4">
+        <div className="absolute right-4 top-4">{themeToggle}</div>
+        <div className="brand-lockup mb-6">
+          <span className="brand-mark"><span /></span>
+          <span>
+            <p className="text-lg font-semibold tracking-tight">Fortline</p>
+            <p className="text-[10px] uppercase tracking-[0.2em] text-muted">Logistics intelligence</p>
+          </span>
+        </div>
+        <LoginPage onSuccess={afterLogin} />
+      </div>
+    );
+  }
 
   return (
     <div className="fortline-shell flex min-h-screen">
@@ -91,7 +113,7 @@ export function App() {
             ))}
           </nav>
           <div className="hidden items-center gap-3 md:flex"><span className="text-xs uppercase tracking-[0.18em] text-muted">Import · export · control</span><span className="h-4 w-px bg-ink/10" /><span className="text-sm font-medium text-fg/90">Operations workspace</span></div>
-          <div className="flex items-center gap-3"><span className="hidden rounded-full border border-accent/25 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-accent sm:inline-flex">Demo data</span><button type="button" onClick={toggle} className="theme-toggle" aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"} title={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>{theme === "dark" ? <Sun size={15} /> : <Moon size={15} />}<span className="hidden sm:inline">{theme === "dark" ? "Light" : "Dark"}</span></button><span className="avatar">FA</span></div>
+          <div className="flex items-center gap-3"><span className="hidden rounded-full border border-accent/25 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-accent sm:inline-flex">Demo data</span>{themeToggle}<button type="button" onClick={logout} className="theme-toggle" title="Sign out">Sign out</button><span className="avatar">FA</span></div>
         </header>
         <main className="fortline-main p-4 md:p-8">
           {health.isLoading && (
@@ -121,9 +143,6 @@ export function App() {
               </button>
             </div>
           )}
-          {authRequired ? (
-            <LoginPage onSuccess={() => { setAuthRequired(false); void queryClient.invalidateQueries(); }} />
-          ) : (
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/ask" element={<AskPage />} />
@@ -138,7 +157,6 @@ export function App() {
             <Route path="/intake" element={<IntakePage />} />
             <Route path="/documents" element={<DocumentsPage />} />
           </Routes>
-          )}
         </main>
       </div>
     </div>

@@ -22,7 +22,7 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
   }
 
   return (
-    <div className="mx-auto mt-10 max-w-sm">
+    <div className="mx-auto w-full max-w-sm">
       <form onSubmit={submit} className="signal-card p-6" aria-labelledby="signin-title">
         <p className="fortline-kicker">Fortline</p>
         <h1 id="signin-title" className="mt-2 text-2xl font-semibold tracking-tight">Sign in</h1>

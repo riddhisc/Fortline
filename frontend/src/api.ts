@@ -38,6 +38,9 @@ export async function login(email: string, password: string): Promise<void> {
   if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
 }
 
+/** On a deployed build (VITE_API_URL set) there is no auto-login, so no token means the sign-in screen. */
+export const needsSignInUpfront = () => Boolean(API_BASE_URL) && !localStorage.getItem(TOKEN_KEY);
+
 export function logout() {
   localStorage.removeItem(TOKEN_KEY);
   localStorage.removeItem(REFRESH_KEY);
