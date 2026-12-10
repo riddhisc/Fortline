@@ -1,7 +1,30 @@
+import pytest
+
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.db.session import get_session_factory
 from app.services.journey import get_job_journey
 from app.services.portline_outbox import poll_repair_portline_jobs, sync_job_from_portline
+
+
+@pytest.fixture
+def db_session(tmp_path, monkeypatch):
+    import app.models.entities  # noqa: F401
+    from app.db.base import Base
+    from app.db.session import get_engine, reset_engine
+
+    # Own throwaway SQLite database, so the test does not depend on how CI configures DATABASE_URL.
+    monkeypatch.setenv("DATABASE_URL", f"sqlite:///{(tmp_path / 'journey_sync.db').as_posix()}")
+    get_settings.cache_clear()
+    reset_engine()
+    Base.metadata.create_all(get_engine())
+    session = get_session_factory()()
+    try:
+        yield session
+    finally:
+        session.close()
+        reset_engine()
+        get_settings.cache_clear()
 
 
 class FakeClient:
@@ -25,8 +48,8 @@ class FakeClient:
         return [self.get_job("JOB-2026-000047")]
 
 
-def test_on_demand_sync_and_idempotent_poll():
-    session = get_session_factory()()
+def test_on_demand_sync_and_idempotent_poll(db_session):
+    session = db_session
     client = FakeClient()
     assert sync_job_from_portline(session, "JOB-2026-000099", client) is False
     assert sync_job_from_portline(session, "JOB-2026-000047", client) is True
