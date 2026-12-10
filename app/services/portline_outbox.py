@@ -14,7 +14,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.models.entities import OutboxEvent, SyncRun, utcnow
+from app.models.entities import OutboxEvent, PortlineJob, SyncRun, utcnow
 from app.services.portline_client import CircuitBreakerOpenError, PortlineClient
 from app.services.portline_webhook import load_event_schema, process_inbound_portline_event
 
@@ -209,6 +209,81 @@ def replay_outbox_event(
     return ev
 
 
+def _job_created_envelope(item: dict[str, Any]) -> dict[str, Any]:
+    """Build a job.created envelope from Portline's job record.
+
+    Portline only sends job.created through its webhook outbox, never in a job's event list, so polling
+    alone could never create a job in Fortline. The id is derived from job_ref so repeats are idempotent.
+    """
+    job_ref = item["job_ref"]
+    return {
+        "schema_version": "1",
+        "event_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"portline-job-created:{job_ref}")),
+        "job_ref": job_ref,
+        "event_type": "job.created",
+        "occurred_at": str(item.get("created_at") or datetime.now(UTC).isoformat()),
+        "source": "portline",
+        "data": {
+            "job_ref": job_ref,
+            "customer_name": item.get("customer_name") or "CUSTOMER",
+            "type": item.get("type") or "Export",
+            "origin": item.get("origin") or "",
+            "destination": item.get("destination") or "",
+            "port": item.get("port") or "",
+            "container_no": item.get("container_no"),
+            "cargo": item.get("cargo") or "",
+            "eta": item.get("eta"),
+        },
+    }
+
+
+def ensure_job_known(session: Session, item: dict[str, Any]) -> bool:
+    """Create the job in Fortline from a Portline job record if it is not known yet."""
+    job_ref = item.get("job_ref")
+    if not job_ref:
+        return False
+    if session.scalar(select(PortlineJob.id).where(PortlineJob.job_ref == job_ref)) is not None:
+        return False
+    process_inbound_portline_event(session, _job_created_envelope(item))
+    return True
+
+
+def sync_job_from_portline(session: Session, job_ref: str, client: PortlineClient | None = None) -> bool:
+    """Pull one job (and its events) from Portline on demand. Returns True if it now exists locally."""
+    client = client or PortlineClient()
+    try:
+        item = client.get_job(job_ref)
+    except AppError:
+        return False  # Portline does not know this job, or is unreachable
+    if not item or not item.get("job_ref"):
+        return False
+    ensure_job_known(session, item)
+    _ingest_events(session, client, item["job_ref"])
+    return True
+
+
+def _ingest_events(session: Session, client: PortlineClient, job_ref: str) -> int:
+    ingested = 0
+    for raw_event in client.get_job_events(job_ref) or []:
+        payload = raw_event if "schema_version" in raw_event else {
+            "schema_version": "1",
+            # Portline's event list has no event_id; derive a stable one so each poll is idempotent.
+            "event_id": str(raw_event.get("event_id") or uuid.uuid5(
+                uuid.NAMESPACE_URL,
+                f"portline-tracking:{raw_event.get('id') or raw_event.get('idempotency_key') or job_ref + str(raw_event.get('occurred_at')) + str(raw_event.get('type'))}",
+            )),
+            "job_ref": job_ref,
+            "event_type": raw_event.get("type") or raw_event.get("event_type"),
+            "occurred_at": raw_event.get("occurred_at") or raw_event.get("created_at") or datetime.now(UTC).isoformat(),
+            "source": "portline",
+            "data": raw_event.get("payload") or raw_event.get("data") or {},
+        }
+        res = process_inbound_portline_event(session, payload)
+        if res.get("status") in ("processed", "flagged"):
+            ingested += 1
+    return ingested
+
+
 def poll_repair_portline_jobs(
     session: Session,
     client: PortlineClient | None = None,
@@ -221,42 +296,23 @@ def poll_repair_portline_jobs(
 
     repaired_jobs = 0
     ingested_events = 0
+    created_jobs = 0
 
     for item in job_items:
         job_ref = item.get("job_ref")
         if not job_ref:
             continue
 
-        events = client.get_job_events(job_ref)
-        if not events:
-            continue
-
-        repaired_this_job = False
-        for raw_event in events:
-            # Reconstruct envelope if inner payload
-            payload = raw_event if "schema_version" in raw_event else {
-                "schema_version": "1",
-                # Portline's event list has no event_id; derive a stable one so each poll is idempotent.
-                "event_id": str(raw_event.get("event_id") or uuid.uuid5(
-                    uuid.NAMESPACE_URL,
-                    f"portline-tracking:{raw_event.get('id') or raw_event.get('idempotency_key') or job_ref + str(raw_event.get('occurred_at')) + str(raw_event.get('type'))}",
-                )),
-                "job_ref": job_ref,
-                "event_type": raw_event.get("type") or raw_event.get("event_type"),
-                "occurred_at": raw_event.get("occurred_at") or raw_event.get("created_at") or datetime.now(UTC).isoformat(),
-                "source": "portline",
-                "data": raw_event.get("payload") or raw_event.get("data") or {},
-            }
-            res = process_inbound_portline_event(session, payload)
-            if res.get("status") in ("processed", "flagged"):
-                ingested_events += 1
-                repaired_this_job = True
-
-        if repaired_this_job:
+        created = ensure_job_known(session, item)
+        new_events = _ingest_events(session, client, job_ref)
+        ingested_events += new_events
+        created_jobs += 1 if created else 0
+        if created or new_events:
             repaired_jobs += 1
 
     return {
         "jobs_inspected": len(job_items),
         "jobs_repaired": repaired_jobs,
         "events_ingested": ingested_events,
+        "jobs_created": created_jobs,
     }
