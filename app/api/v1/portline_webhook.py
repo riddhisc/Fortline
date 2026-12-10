@@ -27,7 +27,17 @@ router = APIRouter(tags=["Portline Integrations"])
 @router.get("/api/v1/jobs/{job_ref}/journey", include_in_schema=False)
 def job_journey(job_ref: str, session: Session = Depends(get_db), _user=Depends(current_user)) -> dict:
     from app.services.journey import get_job_journey
-    return get_job_journey(session, job_ref)
+    from app.services.portline_outbox import sync_job_from_portline
+
+    try:
+        return get_job_journey(session, job_ref)
+    except AppError as exc:
+        if exc.code != "job_not_found":
+            raise
+        # Not synced yet (webhook missed, or Fortline was asleep): pull it from Portline on demand.
+        if sync_job_from_portline(session, job_ref):
+            return get_job_journey(session, job_ref)
+        raise AppError("job_not_found", f"Job {job_ref} does not exist in Portline.", status=404) from exc
 
 
 @router.get("/api/integrations/portline/jobs", summary="List known Portline job references for lookup")
