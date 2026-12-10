@@ -2,6 +2,12 @@ import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
 
+const PORTLINE_WEB_URL = (import.meta.env.VITE_PORTLINE_WEB_URL || "https://portline-web.onrender.com").replace(/\/$/, "");
+
+function PortlineLink({ children }: { children: string }) {
+  return <a href={PORTLINE_WEB_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline-offset-2 hover:underline">{children} ↗</a>;
+}
+
 const time = (value?: string | null) => value ? new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "Not recorded";
 
 export function JourneyPage() {
@@ -23,9 +29,9 @@ export function JourneyPage() {
       <datalist id="known-jobs">{jobs.map((job) => <option key={job.job_ref} value={job.job_ref}>{job.container_no || ""}</option>)}</datalist>
       <button className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white" type="submit">Load journey</button>
     </form>
-    {known.isSuccess && jobs.length === 0 && !submitted && <p className="mt-6 rounded-xl border border-dashed p-5 text-sm text-muted">No Portline jobs have synced yet. Create one in Portline or run a scenario from Integrations, then enter its job reference above.</p>}
+    {known.isSuccess && jobs.length === 0 && !submitted && <p className="mt-6 rounded-xl border border-dashed p-5 text-sm text-muted">No Portline jobs have synced yet. Create one in <PortlineLink>Portline</PortlineLink> or run a scenario from Integrations, then enter its job reference above.</p>}
     {query.isLoading && <p className="mt-6 text-sm text-muted">Loading Portline journey…</p>}
-    {notFound && <div className="mt-6 rounded-xl border border-ink/15 bg-surface p-4 text-sm"><b>No such job.</b><br />{(query.error as Error).message}<br /><span className="text-xs text-muted">Check the reference, or pick one from the list.</span></div>}
+    {notFound && <div className="mt-6 rounded-xl border border-ink/15 bg-surface p-4 text-sm"><b>No such job.</b><br />{(query.error as Error).message}<br /><span className="text-xs text-muted">Check the reference, pick one from the list, or create a job in <PortlineLink>Portline</PortlineLink>.</span></div>}
     {query.isError && !notFound && <div className="mt-6 rounded-xl border border-danger/25 bg-danger/10 p-4 text-sm text-danger"><b>Portline journey unavailable.</b><br />{(query.error as Error).message}<br /><span className="text-xs">{import.meta.env.DEV ? <>Start with <code>scripts\dev-stack.ps1</code> and refresh.</> : "Please try again in a moment."}</span></div>}
     {query.data && <div className="mt-6 space-y-3">{query.data.legs.length === 0 && <p className="rounded-xl border border-dashed p-5 text-sm text-muted">No legs returned for this job.</p>}{query.data.legs.map((leg) => <article key={leg.seq} className="rounded-xl border border-ink/10 bg-surface p-4"><div className="flex flex-wrap items-center justify-between gap-2"><div><span className="rounded-full bg-info/10 px-2 py-1 text-xs font-semibold uppercase text-info">{leg.mode}</span><h2 className="mt-2 font-semibold">{leg.from_node} → {leg.to_node}</h2></div><span className="rounded-full bg-ink/10 px-2 py-1 text-xs text-fg/80">{leg.status}</span></div><div className="mt-3 flex flex-wrap gap-3 text-xs text-muted"><span>Source: <b className="text-fg/90">{leg.source_system}</b></span><span>Last event: <b className="text-fg/90">{time(leg.last_event_time || leg.actual_end || leg.actual_start)}</b></span></div></article>)}</div>}
   </div>;

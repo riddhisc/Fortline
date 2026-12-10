@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, AlertTriangle, ArrowUpRight, Bot, Boxes, FileText, LayoutDashboard, PlugZap, Route as RouteIcon, Moon, Settings2, ShieldCheck, Sun } from "lucide-react";
 import { AUTH_REQUIRED_EVENT, api, logout, needsSignInUpfront } from "./api";
+import { AccountMenu } from "./components/AccountMenu";
 import { LoginPage } from "./pages/Login";
 import { useTheme } from "./theme";
 import { ApprovalsPage } from "./pages/Approvals";
@@ -99,7 +100,7 @@ export function App() {
             ))}
           </nav>
           <div className="hidden items-center gap-3 md:flex"><span className="text-xs uppercase tracking-[0.18em] text-muted">Import · export · control</span><span className="h-4 w-px bg-ink/10" /><span className="text-sm font-medium text-fg/90">Operations workspace</span></div>
-          <div className="flex items-center gap-3"><span className="hidden rounded-full border border-accent/25 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-accent sm:inline-flex">Demo data</span>{themeToggle}<button type="button" onClick={logout} className="theme-toggle" title="Sign out">Sign out</button><span className="avatar">FA</span></div>
+          <div className="flex items-center gap-3"><span className="hidden rounded-full border border-accent/25 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-accent sm:inline-flex">Demo data</span>{themeToggle}<button type="button" onClick={logout} className="theme-toggle" title="Sign out">Sign out</button><AccountMenu /></div>
         </header>
         <main className="fortline-main p-4 md:p-8">
           {health.isLoading && (
