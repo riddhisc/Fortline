@@ -54,21 +54,7 @@ export function App() {
   const afterLogin = () => { setAuthRequired(false); queryClient.clear(); };
 
   // Signed out: show only the sign-in page, with no sidebar, top bar or workspace content.
-  if (authRequired) {
-    return (
-      <div className="fortline-shell flex min-h-screen flex-col items-center justify-center p-4">
-        <div className="absolute right-4 top-4">{themeToggle}</div>
-        <div className="brand-lockup mb-6">
-          <span className="brand-mark"><span /></span>
-          <span>
-            <p className="text-lg font-semibold tracking-tight">Fortline</p>
-            <p className="text-[10px] uppercase tracking-[0.2em] text-muted">Logistics intelligence</p>
-          </span>
-        </div>
-        <LoginPage onSuccess={afterLogin} />
-      </div>
-    );
-  }
+  if (authRequired) return <LoginPage onSuccess={afterLogin} />;
 
   return (
     <div className="fortline-shell flex min-h-screen">
