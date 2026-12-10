@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.entities import OutboxEvent, SyncRun, utcnow
-from app.services.portline_client import PortlineClient
+from app.services.portline_client import CircuitBreakerOpenError, PortlineClient
 from app.services.portline_webhook import load_event_schema, process_inbound_portline_event
 
 logger = logging.getLogger(__name__)
@@ -146,6 +146,12 @@ def dispatch_outbox_events(
                 )
             )
 
+        except CircuitBreakerOpenError as exc:
+            # Nothing was sent (Portline is asleep or down). Do not burn an attempt; retry once the breaker cools down.
+            ev.attempts -= 1
+            ev.last_error = str(exc)
+            ev.next_retry_at = utcnow() + timedelta(seconds=client.circuit_breaker.recovery_timeout_seconds)
+            break
         except Exception as exc:
             ev.last_error = str(exc)
             logger.warning(
@@ -230,7 +236,11 @@ def poll_repair_portline_jobs(
             # Reconstruct envelope if inner payload
             payload = raw_event if "schema_version" in raw_event else {
                 "schema_version": "1",
-                "event_id": str(raw_event.get("event_id") or uuid.uuid4()),
+                # Portline's event list has no event_id; derive a stable one so each poll is idempotent.
+                "event_id": str(raw_event.get("event_id") or uuid.uuid5(
+                    uuid.NAMESPACE_URL,
+                    f"portline-tracking:{raw_event.get('id') or raw_event.get('idempotency_key') or job_ref + str(raw_event.get('occurred_at')) + str(raw_event.get('type'))}",
+                )),
                 "job_ref": job_ref,
                 "event_type": raw_event.get("type") or raw_event.get("event_type"),
                 "occurred_at": raw_event.get("occurred_at") or raw_event.get("created_at") or datetime.now(UTC).isoformat(),

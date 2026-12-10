@@ -1,5 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useSyncExternalStore } from "react";
 import { authOptions, demoLogin, login } from "../api";
+import { getWakeState, subscribeWake } from "../wake";
 
 function Brand() {
   return (
@@ -10,6 +11,24 @@ function Brand() {
         <p className="text-[10px] uppercase tracking-[0.2em] text-muted">Logistics intelligence</p>
       </span>
     </div>
+  );
+}
+
+function WakeBanner() {
+  const wake = useSyncExternalStore(subscribeWake, getWakeState);
+  const [now, setNow] = useState(Date.now());
+  useEffect(() => {
+    if (wake.status !== "waking") return;
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(timer);
+  }, [wake.status]);
+  if (wake.status !== "waking") return null;
+  const seconds = wake.startedAt ? Math.max(0, Math.round((now - wake.startedAt) / 1000)) : 0;
+  return (
+    <p className="mt-5 rounded-md bg-accent/10 px-3 py-2 text-sm" role="status">
+      Waking up the demo server ({seconds}s). The free host sleeps when idle and needs about a minute.
+      You can click Sign in or View demo now; it will continue automatically when the server is ready.
+    </p>
   );
 }
 
@@ -102,7 +121,7 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
               <p className="mt-2 text-center text-xs text-muted">No account needed. Explore the workspace with sample data.</p>
             </div>
           )}
-          {busy !== "" && <p className="mt-4 text-center text-xs text-muted" role="status">The server may take up to 30 seconds to wake up.</p>}
+          <WakeBanner />
 
           <p className="mt-8 border-t border-ink/10 pt-5 text-xs leading-5 text-muted">
             Accounts are created by your workspace administrator. If you don&rsquo;t have one yet, or you forgot your password, ask them to set it up or reset it for you.
