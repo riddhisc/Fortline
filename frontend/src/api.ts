@@ -86,11 +86,20 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     return fetch(apiUrl(path), { ...init, headers });
   };
 
-  let response = await send();
+  const sendOrExplain = async () => {
+    try {
+      return await send();
+    } catch {
+      // fetch() only throws when no HTTP response arrived at all (server restarting or asleep, offline, blocked).
+      throw new ApiError("Can't reach the Fortline server. It may be restarting or waking up; try again in about 30 seconds.");
+    }
+  };
+
+  let response = await sendOrExplain();
   if (response.status === 401) {
     localStorage.removeItem(TOKEN_KEY);
     await autoLogin();
-    if (localStorage.getItem(TOKEN_KEY)) response = await send();
+    if (localStorage.getItem(TOKEN_KEY)) response = await sendOrExplain();
   }
   const data = await readJson(response);
   if (response.status === 401) {
