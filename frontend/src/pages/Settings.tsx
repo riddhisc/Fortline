@@ -34,12 +34,12 @@ export function SettingsPage() {
   return (
     <div className="mx-auto max-w-2xl">
       <h1 className="text-2xl font-semibold">Settings</h1>
-      <p className="mt-1 text-sm text-[#8fa5a1]">
+      <p className="mt-1 text-sm text-muted">
         Per-rule thresholds with validation. Preview impact before saving.
       </p>
-      <section className="mt-4 rounded-xl border border-[#5de68f]/20 bg-[#102b27] p-4 text-white"><div className="flex items-center justify-between"><div><p className="text-xs uppercase tracking-wide text-[#5de68f]">Portline connection</p><p className="mt-1 text-sm">{portline.data?.base_url || "Loading connection…"}</p></div><span className="rounded-full bg-white/10 px-2 py-1 text-xs">{portline.isLoading ? "Checking…" : portline.data?.reachable ? "Connected" : "Unreachable"}</span></div><div className="mt-3 grid gap-2 text-xs text-slate-300 sm:grid-cols-3"><span>API key<br /><b className="text-white">{portline.data?.key_configured ? "Configured" : "Missing"}</b></span><span>Last sync<br /><b className="text-white">{portline.data?.last_sync_at ? new Date(portline.data.last_sync_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "None"}</b></span><span>Health<br /><b className="text-white">{portline.data?.reachable ? "Passing" : "Unavailable"}</b></span></div>{portline.isError && <p className="mt-2 text-xs text-red-200">Portline unreachable. Start with <code>scripts\dev-stack.ps1</code>.</p>}</section>
+      <section className="mt-4 rounded-xl border border-accent/25 bg-panel p-4 text-fg"><div className="flex items-center justify-between"><div><p className="text-xs uppercase tracking-wide text-accent">Portline connection</p><p className="mt-1 text-sm">{portline.data?.base_url || "Loading connection…"}</p></div><span className="rounded-full bg-ink/10 px-2 py-1 text-xs">{portline.isLoading ? "Checking…" : portline.data?.reachable ? "Connected" : "Unreachable"}</span></div><div className="mt-3 grid gap-2 text-xs text-fg/80 sm:grid-cols-3"><span>API key<br /><b className="text-fg">{portline.data?.key_configured ? "Configured" : "Missing"}</b></span><span>Last sync<br /><b className="text-fg">{portline.data?.last_sync_at ? new Date(portline.data.last_sync_at).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "None"}</b></span><span>Health<br /><b className="text-fg">{portline.data?.reachable ? "Passing" : "Unavailable"}</b></span></div>{portline.isError && <p className="mt-2 text-xs text-danger">Portline unreachable. Start with <code>scripts\dev-stack.ps1</code>.</p>}</section>
       <form
-        className="mt-4 space-y-4 rounded-xl border border-white/10 bg-white/[.04] p-4"
+        className="mt-4 space-y-4 rounded-xl border border-ink/10 bg-surface p-4"
         onSubmit={(event) => {
           event.preventDefault();
           save.mutate();
@@ -48,7 +48,7 @@ export function SettingsPage() {
         {(settings.data || []).map((row) => (
           <label key={row.key} className="block text-sm">
             <span className="font-medium">{row.key}</span>
-            <span className="mt-0.5 block text-xs text-[#8fa5a1]">{row.description}</span>
+            <span className="mt-0.5 block text-xs text-muted">{row.description}</span>
             <input
               className="mt-1 w-full rounded-md border px-2 py-1 font-mono text-sm"
               value={values[row.key] ?? ""}
@@ -65,12 +65,12 @@ export function SettingsPage() {
             Save settings
           </button>
         </div>
-        {message && <p className="text-sm text-slate-300">{message}</p>}
+        {message && <p className="text-sm text-fg/80">{message}</p>}
       </form>
       {impact && (
-        <div className="mt-4 rounded-xl border border-white/10 bg-white/[.04] p-4 text-sm">
+        <div className="mt-4 rounded-xl border border-ink/10 bg-surface p-4 text-sm">
           <h2 className="font-semibold">Impact preview</h2>
-          <p className="mt-1 text-slate-300">
+          <p className="mt-1 text-fg/80">
             Findings would move from {impact.before_total} to {impact.after_total} ({impact.delta_total >= 0 ? "+" : ""}
             {impact.delta_total}).
           </p>
@@ -84,7 +84,7 @@ export function SettingsPage() {
                 </span>
               </li>
             ))}
-            {impact.changes.length === 0 && <li className="text-[#8fa5a1]">No rule counts would change.</li>}
+            {impact.changes.length === 0 && <li className="text-muted">No rule counts would change.</li>}
           </ul>
         </div>
       )}
