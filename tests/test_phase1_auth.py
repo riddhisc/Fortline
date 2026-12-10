@@ -5,6 +5,7 @@ from app.main import app
 
 # The Portline webhook is not a login route: it is authenticated by an API key and an HMAC signature.
 PUBLIC = {
+    "/",  # friendly landing message only; returns no data (see test below)
     "/health",
     "/ready",
     "/api/v1/auth/login",
@@ -41,5 +42,8 @@ def test_public_health_and_login_are_reachable_without_token(monkeypatch, tmp_pa
     with TestClient(app) as client:
         assert client.get("/health").status_code == 200
         assert client.get("/ready").status_code == 200
+        root = client.get("/")
+        assert root.status_code == 200
+        assert set(root.json()) == {"name", "status", "health", "app_routes"}
         assert client.get("/api/v1/shipments").status_code == 401
         assert client.post("/api/v1/auth/login", json={"email": "admin@nexus.local", "password": "nexus-admin"}).status_code == 200
