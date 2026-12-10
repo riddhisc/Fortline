@@ -84,8 +84,8 @@ export function App() {
           ))}
         </nav>
         <div className="mt-auto rounded-2xl border border-ink/10 bg-surface p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-fg"><span className="status-dot" /> System online</div>
-          <p className="mt-2 text-xs leading-5 text-muted">Your workspace is watching shipments, documents, and carrier signals.</p>
+          <div className="flex items-center gap-2 text-xs font-semibold text-fg"><span className={`status-dot${health.isSuccess ? "" : " is-starting"}`} /> {health.isSuccess ? "System online" : "Starting up…"}</div>
+          <p className="mt-2 text-xs leading-5 text-muted">{health.isSuccess ? "Your workspace is watching shipments, documents, and carrier signals." : "Waking the server. This can take up to a minute."}</p>
           <NavLink to="/integrations" className="mt-3 flex items-center gap-1 text-xs font-semibold text-accent">Integration health <ArrowUpRight size={13} /></NavLink>
         </div>
       </aside>

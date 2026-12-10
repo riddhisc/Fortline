@@ -30,32 +30,34 @@ export function IntegrationPage() {
         <div>
           <h1 className="text-2xl font-semibold">Integration health</h1>
           <p className="mt-1 text-sm text-muted">
-            Carrier sync status, retries, and a Break it toggle for the simulator.
+            Carrier sync status and retries.
           </p>
         </div>
         <div className="flex flex-wrap items-center gap-3">
-          <label className="flex items-center gap-2 text-sm">
-            <input
-              type="checkbox"
-              checked={breakIt}
-              onChange={(event) => toggle.mutate(event.target.checked)}
-              aria-label="Break it"
-            />
-            Break it
-          </label>
+          {import.meta.env.DEV && (
+            <label className="flex items-center gap-2 text-sm">
+              <input
+                type="checkbox"
+                checked={breakIt}
+                onChange={(event) => toggle.mutate(event.target.checked)}
+                aria-label="Break it"
+              />
+              Break it
+            </label>
+          )}
           <button className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white" type="button" onClick={() => sync.mutate()} disabled={sync.isPending}>
             {sync.isPending ? "Syncing…" : "Run sync"}
           </button>
         </div>
       </div>
-      <p className="mt-2 text-xs text-muted">Mode: {mode.data?.mode || "…"}</p>
+      {import.meta.env.DEV && <p className="mt-2 text-xs text-muted">Mode: {mode.data?.mode || "…"}</p>}
       <div className="mt-4 rounded-xl border border-accent/25 bg-panel p-4 text-fg">
         <div className="flex flex-wrap items-center justify-between gap-3"><div><p className="text-xs uppercase tracking-[.16em] text-accent">Parent system</p><h2 className="mt-1 text-lg font-semibold">Portline</h2></div><span className={`rounded-full px-2 py-1 text-xs ${portline.data?.reachable ? "bg-accent/15 text-accent" : "bg-danger/15 text-danger"}`}>{portline.isLoading ? "Checking…" : portline.data?.reachable ? "Connected" : portline.isError ? "Unknown" : "Unreachable"}</span></div>
-        <div className="mt-3 grid gap-3 text-xs text-fg/80 sm:grid-cols-4"><span>Contract<br /><b className="text-fg">{String(portline.data?.contract_version?.schema_version || "—")}</b></span><span>Key<br /><b className="text-fg">{portline.data ? (portline.data.key_configured ? "Configured" : "Missing") : "—"}</b></span><span>Dead letters<br /><b className="text-fg">{portline.data?.dead_letter_count ?? "—"}</b></span><span>Circuit<br /><b className="text-fg">{portline.data?.circuit_breaker || "—"}</b></span></div>
+        <div className="mt-3 grid gap-3 text-xs text-fg/80 sm:grid-cols-4"><span>API version<br /><b className="text-fg">{String(portline.data?.contract_version?.schema_version || "—")}</b></span><span>API key<br /><b className="text-fg">{portline.data ? (portline.data.key_configured ? "Configured" : "Missing") : "—"}</b></span><span>Failed after retries<br /><b className="text-fg">{portline.data?.dead_letter_count ?? "—"}</b></span><span>Connection guard<br /><b className="text-fg">{portline.data?.circuit_breaker || "—"}</b></span></div>
         {portline.data?.error && <p className="mt-3 text-xs text-danger">{portline.data.error}</p>}
       </div>
       <div className="mt-4 rounded-xl border border-ink/10 bg-surface p-4"><p className="text-xs font-semibold uppercase tracking-wide text-muted">Admin tools</p><h2 className="mt-1 font-semibold">Run scenario</h2><div className="mt-3 flex flex-wrap gap-2">{["happy-export", "late-truck", "import-pickup", "customs-hold"].map((name) => <button key={name} className="rounded-md border px-3 py-2 text-xs font-semibold" disabled={scenario.isPending || !portline.data?.reachable} onClick={() => scenario.mutate(name)}>{name}</button>)}</div>{portline.isError && <p className="mt-3 text-xs text-danger">{(portline.error as Error).message}</p>}{portline.data && !portline.data.reachable && <p className="mt-3 text-xs text-danger">{import.meta.env.DEV ? <>Portline unreachable. Start with <code>scripts\dev-stack.ps1</code>.</> : "Portline is not reachable from the Fortline server. Check PORTLINE_BASE_URL and PORTLINE_API_KEY on the API service."}</p>}{scenario.isError && <p className="mt-3 text-xs text-danger">{(scenario.error as Error).message}</p>}</div>
-      <div className="mt-4 rounded-xl border border-warn/30 bg-warn/10 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-warn">Test tool</p><p className="mt-1 text-sm text-warn">Use <code>python tools/fault_injector.py --help</code> to send wrong-key, expired, malformed, missing-field, and unknown-schema webhook cases. Secrets are read from .env and never displayed.</p></div>
+      {import.meta.env.DEV && <div className="mt-4 rounded-xl border border-warn/30 bg-warn/10 p-4"><p className="text-xs font-semibold uppercase tracking-wide text-warn">Test tool</p><p className="mt-1 text-sm text-warn">Use <code>python tools/fault_injector.py --help</code> to send wrong-key, expired, malformed, missing-field, and unknown-schema webhook cases. Secrets are read from .env and never displayed.</p></div>}
       <div className="mt-4 grid gap-3 sm:grid-cols-3">
         <Card label="Last success" value={data?.last_success_at ? new Date(data.last_success_at).toLocaleString() : "None yet"} />
         <Card label="Recent successes" value={String(data?.recent_successes ?? "—")} />

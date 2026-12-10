@@ -114,6 +114,7 @@ textarea:focus-visible {
 .fortline-nav-item:hover { color: rgb(var(--fg)); background: rgb(var(--ink) / .05); }
 .fortline-nav-item.is-active { color: rgb(var(--fg)); font-weight: 600; background: linear-gradient(90deg, rgb(var(--accent) / .16), rgb(var(--accent) / .04)); box-shadow: inset 2px 0 rgb(var(--accent)); }
 .status-dot { display: inline-block; width: 7px; height: 7px; border-radius: 50%; background: rgb(var(--accent)); box-shadow: 0 0 0 4px rgb(var(--accent) / .14); }
+.status-dot.is-starting { background: rgb(var(--warn)); box-shadow: 0 0 0 4px rgb(var(--warn) / .18); }
 .avatar { display: grid; width: 30px; height: 30px; place-items: center; border-radius: 50%; border: 1px solid rgb(var(--accent) / .4); color: rgb(var(--accent)); font-size: 10px; font-weight: 700; }
 .theme-toggle { display: inline-flex; align-items: center; gap: 6px; height: 30px; padding: 0 10px; border-radius: 999px; font-size: 12px; font-weight: 600; cursor: pointer; background: var(--surface); border: 1px solid rgb(var(--ink) / .2); color: rgb(var(--fg)); transition: .18s ease; }
 .theme-toggle:hover { border-color: rgb(var(--accent) / .6); color: rgb(var(--accent)); }

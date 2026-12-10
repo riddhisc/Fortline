@@ -82,7 +82,7 @@ export function ImplementationPage() {
       <input id="customer" className="mt-1 w-full max-w-sm rounded-md border bg-surface px-2 py-1 text-sm" value={customer} onChange={(event) => setCustomer(event.target.value)} />
       <label className="mt-4 block rounded-xl border border-dashed border-ink/20 bg-surface px-4 py-8 text-center text-sm text-muted">
         <input type="file" accept=".csv,text/csv" aria-label="Customer CSV" onChange={(event) => onFile(event.target.files?.[0] || null)} />
-        <span className="mt-2 block">Step 1: drop a customer CSV. Try data/samples/customer_shipments.csv.</span>
+        <span className="mt-2 block">Step 1: upload a customer shipment CSV.</span>
       </label>
       {busy && <p className="mt-3 text-sm text-muted">Working…</p>}
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}

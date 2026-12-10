@@ -25,7 +25,7 @@ export function ExceptionsPage() {
   return (
     <div>
       <h1 className="text-2xl font-semibold">Exceptions</h1>
-      <p className="mt-1 text-sm text-muted">Deterministic rules only. The model does not decide what is an exception.</p>
+      <p className="mt-1 text-sm text-muted">Shipment issues found by Fortline’s rules, most severe first. Select one to see the evidence.</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <select className="rounded-md border bg-surface px-2 py-1 text-sm" value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Status">
           <option value="open">Open</option><option value="investigating">Investigating</option><option value="pending_info">Pending info</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option>
@@ -88,7 +88,7 @@ export function ExceptionsPage() {
               </div>
             </>
           ) : (
-            <p className="text-sm text-muted">Select a row to see the evidence the rule stored.</p>
+            <p className="text-sm text-muted">Select an issue to see the evidence behind it.</p>
           )}
         </aside>
       </div>

@@ -50,7 +50,7 @@ export function ApprovalsPage() {
   return (
     <div>
       <h1 className="text-2xl font-semibold">Approvals</h1>
-      <p className="mt-1 text-sm text-muted">Nothing is sent until a person approves it. Approve simulates the send.</p>
+      <p className="mt-1 text-sm text-muted">Nothing is sent until a person approves it. In this demo, approving only simulates sending.</p>
       {toast && <p className="mt-3 rounded-md bg-ok/10 px-3 py-2 text-sm text-ok">{toast}</p>}
       <div className="mt-4 flex gap-2 text-sm">
         <button className={tab === "pending" ? "rounded-md bg-ink/10 px-3 py-1 text-fg" : "rounded-md bg-surface px-3 py-1"} onClick={() => setTab("pending")} type="button">Pending ({pending.length})</button>
@@ -69,7 +69,7 @@ export function ApprovalsPage() {
       ) : (
         <div className="mt-4 grid gap-4 lg:grid-cols-[0.8fr_1.2fr]">
           <div className="space-y-2">
-            {pending.length === 0 && <p className="text-sm text-muted">No pending drafts. Ask Fortline and draft an email, or open an exception from the API.</p>}
+            {pending.length === 0 && <p className="text-sm text-muted">No drafts are waiting. Ask Fortline a question, then choose Draft email.</p>}
             {pending.map((action) => (
               <button key={action.id} className="block w-full rounded-lg border border-ink/10 bg-surface px-3 py-2 text-left" onClick={() => open(action)} type="button">
                 <span className="text-xs font-semibold uppercase text-info">{action.action_type}</span>
