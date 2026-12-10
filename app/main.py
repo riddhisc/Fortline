@@ -75,11 +75,23 @@ def document_worker_status() -> dict:
         session.close()
 
 
+def _run_outbox_once(session_factory, client) -> None:
+    from app.services.portline_outbox import dispatch_outbox_events
+
+    with session_factory() as session:
+        dispatch_outbox_events(session, client=client)
+
+
+def _run_poll_repair_once(session_factory, client) -> None:
+    from app.services.portline_outbox import poll_repair_portline_jobs
+
+    with session_factory() as session:
+        poll_repair_portline_jobs(session, client=client)
+
+
 async def _portline_worker_loop(stop_event: asyncio.Event) -> None:
     """Background loop that dispatches pending outbox events and repairs unpolled updates."""
     from app.services.portline_client import PortlineClient
-    from app.services.portline_outbox import dispatch_outbox_events, poll_repair_portline_jobs
-
     logger = logging.getLogger("nexus.portline.worker")
     settings = get_settings()
     outbox_interval = max(0.5, float(settings.outbox_poll_interval_seconds))
@@ -92,8 +104,7 @@ async def _portline_worker_loop(stop_event: asyncio.Event) -> None:
         session_factory = get_session_factory()
         # 1. Dispatch outbox
         try:
-            with session_factory() as session:
-                dispatch_outbox_events(session, client=client)
+            await asyncio.to_thread(_run_outbox_once, session_factory, client)
         except Exception as exc:
             logger.warning("Background outbox dispatch error: %s", exc)
 
@@ -101,8 +112,7 @@ async def _portline_worker_loop(stop_event: asyncio.Event) -> None:
         now = time.monotonic()
         if now - last_poll_time >= poll_interval:
             try:
-                with session_factory() as session:
-                    poll_repair_portline_jobs(session, client=client)
+                await asyncio.to_thread(_run_poll_repair_once, session_factory, client)
                 last_poll_time = now
             except Exception as exc:
                 logger.warning("Background poll repair error: %s", exc)

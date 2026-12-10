@@ -171,6 +171,16 @@ class PortlineClient:
                         response=resp,
                     )
 
+                if 400 <= resp.status_code < 500 and resp.status_code != 429:
+                    # Portline answered and rejected the request (bad credentials, unknown job, invalid
+                    # payload). Retrying cannot help, and it is not an outage, so do not trip the breaker.
+                    self.circuit_breaker.record_success()
+                    raise AppError(
+                        code="portline_request_failed",
+                        message=f"Portline rejected {method} {path} with {resp.status_code}: {resp.text[:300]}",
+                        status=502,
+                    )
+
                 resp.raise_for_status()
                 self.circuit_breaker.record_success()
                 if resp.content:
@@ -227,7 +237,7 @@ class PortlineClient:
         if status:
             params["status"] = status
         if kind:
-            params["type"] = kind
+            params["kind"] = kind  # Portline's contract names this filter "kind"
         if cursor:
             params["cursor"] = cursor
         return self.request("GET", "/api/jobs", params=params)

@@ -63,10 +63,18 @@ async def document_worker_loop(stop_event: asyncio.Event, worker_id: str | None 
     """Run the document worker inside the API process when Render has no worker service."""
     worker_id = worker_id or os.environ.get("WORKER_ID", f"api-document-worker-{uuid.uuid4()}")
     logger.info("Starting in-process document worker id=%s", worker_id)
+    idle_delay = 1.0
     while not stop_event.is_set():
-        run_once(worker_id)
+        # run_once does blocking DB/OCR work: keep it off the event loop so login and /health stay responsive.
         try:
-            await asyncio.wait_for(stop_event.wait(), timeout=1.0)
+            did_work = await asyncio.to_thread(run_once, worker_id)
+        except Exception:
+            logger.exception("Document worker iteration failed")
+            did_work = False
+        # Poll quickly while there is work; back off to 5s when idle (fewer DB writes on free hosting).
+        idle_delay = 0.2 if did_work else min(5.0, idle_delay * 1.5)
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=idle_delay)
         except TimeoutError:
             pass
 

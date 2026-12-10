@@ -1,3 +1,5 @@
+import { fetchWithWake } from "./wake";
+
 export class ApiError extends Error {}
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
@@ -22,13 +24,13 @@ async function readJson(response: Response): Promise<any> {
 async function startSession(path: string, body?: unknown): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(apiUrl(path), {
+    response = await fetchWithWake(apiUrl(path), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError("Cannot reach the Fortline API. It may be waking up; try again in about 30 seconds.");
+    throw new ApiError("Cannot reach the Fortline API after several tries. Please check your connection and try again.");
   }
   const data = await readJson(response);
   if (!response.ok) throw new ApiError(data?.error?.message || `Sign-in failed (${response.status})`);
@@ -83,7 +85,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
     headers.set("X-Actor", "authenticated-user");
     if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
-    return fetch(apiUrl(path), { ...init, headers });
+    return fetchWithWake(apiUrl(path), { ...init, headers });
   };
 
   const sendOrExplain = async () => {
@@ -91,7 +93,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       return await send();
     } catch {
       // fetch() only throws when no HTTP response arrived at all (server restarting or asleep, offline, blocked).
-      throw new ApiError("Can't reach the Fortline server. It may be restarting or waking up; try again in about 30 seconds.");
+      throw new ApiError("Can't reach the Fortline server after several tries. Check your connection and try again.");
     }
   };
 
