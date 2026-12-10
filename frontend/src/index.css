@@ -2,6 +2,26 @@
 @tailwind components;
 @tailwind utilities;
 
+html { color-scheme: dark; }
+
+*, ::before, ::after { border-color: rgba(255,255,255,.1); }
+
+input, select, textarea {
+  color: #e8efed;
+  border-color: rgba(255,255,255,.18);
+  background-color: rgba(255,255,255,.05);
+}
+input::placeholder, textarea::placeholder { color: #7f9692; opacity: 1; }
+select option { background: #0d1b19; color: #e8efed; }
+input[type="checkbox"] { accent-color: #5de68f; }
+input[type="file"]::file-selector-button {
+  margin-right: 10px; padding: 4px 10px; border-radius: 6px; cursor: pointer;
+  border: 1px solid rgba(255,255,255,.2); background: rgba(255,255,255,.08); color: #e8efed;
+}
+button:not([class*="bg-"]) { color: #e8efed; border-color: rgba(255,255,255,.18); }
+button:disabled { cursor: not-allowed; }
+code { color: #bfe9cf; }
+
 body {
   margin: 0;
   background: #08100f;

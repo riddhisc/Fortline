@@ -44,10 +44,10 @@ export function App() {
           <span className="brand-mark"><span /></span>
           <span>
             <p className="text-lg font-semibold tracking-tight text-white">Fortline</p>
-            <p className="text-[10px] uppercase tracking-[0.2em] text-slate-400">Logistics intelligence</p>
+            <p className="text-[10px] uppercase tracking-[0.2em] text-[#8fa5a1]">Logistics intelligence</p>
           </span>
         </div>
-        <div className="mt-10 px-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-slate-500">Workspace</div>
+        <div className="mt-10 px-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-[#8fa5a1]">Workspace</div>
         <nav className="mt-3 flex flex-col gap-1" aria-label="Primary">
           {links.map(([to, label, Icon]) => (
             <NavLink
@@ -66,7 +66,7 @@ export function App() {
         </nav>
         <div className="mt-auto rounded-2xl border border-white/10 bg-white/[0.04] p-4">
           <div className="flex items-center gap-2 text-xs font-semibold text-white"><span className="status-dot" /> System online</div>
-          <p className="mt-2 text-xs leading-5 text-slate-400">Your workspace is watching shipments, documents, and carrier signals.</p>
+          <p className="mt-2 text-xs leading-5 text-[#8fa5a1]">Your workspace is watching shipments, documents, and carrier signals.</p>
           <NavLink to="/integrations" className="mt-3 flex items-center gap-1 text-xs font-semibold text-[#5de68f]">Integration health <ArrowUpRight size={13} /></NavLink>
         </div>
       </aside>
@@ -74,17 +74,17 @@ export function App() {
         <header className="fortline-topbar flex items-center justify-between px-4 py-3 md:px-8">
           <nav className="flex gap-3 overflow-auto text-sm md:hidden" aria-label="Primary mobile">
             {links.slice(0, 5).map(([to, label]) => (
-              <NavLink key={to} to={to} className="whitespace-nowrap text-slate-400">
+              <NavLink key={to} to={to} className="whitespace-nowrap text-[#8fa5a1]">
                 {label}
               </NavLink>
             ))}
           </nav>
-          <div className="hidden items-center gap-3 md:flex"><span className="text-xs uppercase tracking-[0.18em] text-slate-500">Import · export · control</span><span className="h-4 w-px bg-white/10" /><span className="text-sm font-medium text-slate-200">Operations workspace</span></div>
+          <div className="hidden items-center gap-3 md:flex"><span className="text-xs uppercase tracking-[0.18em] text-[#8fa5a1]">Import · export · control</span><span className="h-4 w-px bg-white/10" /><span className="text-sm font-medium text-slate-200">Operations workspace</span></div>
           <div className="flex items-center gap-3"><span className="hidden rounded-full border border-[#5de68f]/20 bg-[#5de68f]/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-[#5de68f] sm:inline-flex">Demo data</span><span className="avatar">FA</span></div>
         </header>
         <main className="fortline-main p-4 md:p-8">
           {health.isLoading && (
-            <p className="mb-4 rounded-md bg-amber-50 px-3 py-2 text-sm text-amber-900">Waking the server. This can take about 30 seconds.</p>
+            <p className="mb-4 rounded-md bg-amber-400/10 px-3 py-2 text-sm text-amber-100">Waking the server. This can take about 30 seconds.</p>
           )}
           {health.isError && (
             <div
