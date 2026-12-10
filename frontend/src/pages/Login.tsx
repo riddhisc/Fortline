@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { login } from "../api";
+import { useEffect, useState } from "react";
+import { authOptions, demoLogin, login } from "../api";
 
 function Brand() {
   return (
@@ -18,20 +18,31 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"" | "signin" | "demo">("");
+  const [demoAvailable, setDemoAvailable] = useState(true);
 
-  async function submit(event: React.FormEvent) {
-    event.preventDefault();
-    setBusy(true);
+  useEffect(() => {
+    let cancelled = false;
+    void authOptions().then((options) => { if (!cancelled) setDemoAvailable(options.demo_login); });
+    return () => { cancelled = true; };
+  }, []);
+
+  async function run(kind: "signin" | "demo", action: () => Promise<void>) {
+    setBusy(kind);
     setError("");
     try {
-      await login(email.trim(), password);
+      await action();
       onSuccess();
     } catch (err) {
       setError((err as Error).message);
     } finally {
-      setBusy(false);
+      setBusy("");
     }
+  }
+
+  function submit(event: React.FormEvent) {
+    event.preventDefault();
+    void run("signin", () => login(email.trim(), password));
   }
 
   return (
@@ -75,11 +86,23 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
 
             {error && <p className="mt-4 rounded-md bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{error}</p>}
 
-            <button type="submit" disabled={busy} className="mt-6 w-full rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
-              {busy ? "Signing in…" : "Sign in"}
+            <button type="submit" disabled={busy !== ""} className="mt-6 w-full rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+              {busy === "signin" ? "Signing in…" : "Sign in"}
             </button>
-            {busy && <p className="mt-3 text-xs text-muted" role="status">The server may take up to 30 seconds to wake up.</p>}
           </form>
+
+          {demoAvailable && (
+            <div className="mt-5">
+              <div className="flex items-center gap-3 text-xs text-muted" aria-hidden="true">
+                <span className="h-px flex-1 bg-ink/10" />or<span className="h-px flex-1 bg-ink/10" />
+              </div>
+              <button type="button" disabled={busy !== ""} onClick={() => void run("demo", demoLogin)} className="mt-5 w-full rounded-lg border border-ink/20 bg-surface px-3 py-2.5 text-sm font-semibold disabled:opacity-60">
+                {busy === "demo" ? "Opening demo…" : "View demo"}
+              </button>
+              <p className="mt-2 text-center text-xs text-muted">No account needed. Explore the workspace with sample data.</p>
+            </div>
+          )}
+          {busy !== "" && <p className="mt-4 text-center text-xs text-muted" role="status">The server may take up to 30 seconds to wake up.</p>}
 
           <p className="mt-8 border-t border-ink/10 pt-5 text-xs leading-5 text-muted">
             Accounts are created by your workspace administrator. If you don&rsquo;t have one yet, or you forgot your password, ask them to set it up or reset it for you.

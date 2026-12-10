@@ -31,7 +31,9 @@ services:
       - key: DOCUMENT_STORAGE_PATH
         value: /tmp/fortline-documents
       - key: DEMO_MODE
-        value: "false"
+        value: "true"
+      - key: DEMO_LOGIN_ENABLED
+        value: "true"
       - key: LLM_PROVIDER
         value: fake
       - key: PORTLINE_BASE_URL

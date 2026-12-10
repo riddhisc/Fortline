@@ -1,3 +1,4 @@
+import secrets
 from datetime import UTC, datetime
 
 from fastapi import APIRouter, Depends
@@ -5,12 +6,14 @@ from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import (
     create_access_token,
     create_refresh_token,
     current_user,
     decode_token,
+    hash_password,
     verify_password,
 )
 from app.db.session import get_db
@@ -39,6 +42,38 @@ def login(payload: LoginRequest, session: Session = Depends(get_db)) -> dict:
     user = session.scalar(select(User).where(User.email == payload.email.lower()))
     if user is None or not verify_password(payload.password, user.password_hash):
         raise AppError("invalid_credentials", "Invalid email or password.", status=401)
+    user.last_login_at = datetime.now(UTC)
+    session.flush()
+    return _tokens(user)
+
+
+@router.get("/options")
+def options() -> dict:
+    """Public: tells the sign-in page which extra sign-in choices to offer."""
+    return {"demo_login": get_settings().demo_login_enabled}
+
+
+@router.post("/demo-login")
+def demo_login(session: Session = Depends(get_db)) -> dict:
+    """Public, and off unless DEMO_LOGIN_ENABLED=true. Signs in a dedicated demo user.
+
+    The demo user's password is random and never shown, so the only way in is this endpoint.
+    The role is never admin, so a visitor cannot manage users or the Portline admin tools.
+    """
+    settings = get_settings()
+    if not settings.demo_login_enabled:
+        raise AppError("demo_disabled", "Demo sign-in is not enabled on this server.", status=404)
+    email = settings.demo_login_email.strip().lower()
+    role = "viewer" if settings.demo_login_role.strip().lower() == "viewer" else "analyst"
+    user = session.scalar(select(User).where(User.email == email))
+    if user is not None and user.role == "admin":
+        raise AppError("demo_misconfigured", "DEMO_LOGIN_EMAIL must not be an admin account.", status=500)
+    if user is None:
+        user = User(email=email, password_hash=hash_password(secrets.token_urlsafe(32)),
+                    full_name="Demo visitor", role=role)
+        session.add(user)
+    user.role = role
+    user.is_active = True
     user.last_login_at = datetime.now(UTC)
     session.flush()
     return _tokens(user)

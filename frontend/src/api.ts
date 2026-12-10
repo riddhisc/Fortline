@@ -19,14 +19,13 @@ async function readJson(response: Response): Promise<any> {
   }
 }
 
-/** Sign in with an email and password and keep the tokens for later requests. */
-export async function login(email: string, password: string): Promise<void> {
+async function startSession(path: string, body?: unknown): Promise<void> {
   let response: Response;
   try {
-    response = await fetch(apiUrl("/auth/login"), {
+    response = await fetch(apiUrl(path), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email, password }),
+      body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
     throw new ApiError("Cannot reach the Fortline API. It may be waking up; try again in about 30 seconds.");
@@ -36,6 +35,24 @@ export async function login(email: string, password: string): Promise<void> {
   if (!data?.access_token) throw new ApiError("The server answered, but not like the Fortline API. Check that VITE_API_URL points at the API service.");
   localStorage.setItem(TOKEN_KEY, data.access_token);
   if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
+}
+
+/** Sign in with an email and password and keep the tokens for later requests. */
+export const login = (email: string, password: string) => startSession("/auth/login", { email, password });
+
+/** Open the demo workspace with a limited, passwordless demo account (only when the server enables it). */
+export const demoLogin = () => startSession("/auth/demo-login");
+
+/** Which extra sign-in choices the server offers. Unknown (offline or waking up) counts as "offer the demo". */
+export async function authOptions(): Promise<{ demo_login: boolean }> {
+  try {
+    const response = await fetch(apiUrl("/auth/options"));
+    const data = await readJson(response);
+    if (response.ok && typeof data?.demo_login === "boolean") return { demo_login: data.demo_login };
+  } catch {
+    /* fall through */
+  }
+  return { demo_login: true };
 }
 
 /** On a deployed build (VITE_API_URL set) there is no auto-login, so no token means the sign-in screen. */

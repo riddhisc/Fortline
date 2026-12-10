@@ -28,6 +28,10 @@ class Settings(BaseSettings):
     bootstrap_admin_password: str = "nexus-admin"
     bootstrap_viewer_email: str = "viewer@nexus.local"
     bootstrap_viewer_password: str = "nexus-viewer"
+    # "View demo" sign-in: lets visitors in as a dedicated low-privilege user, with no password to share.
+    demo_login_enabled: bool = False
+    demo_login_email: str = "demo@fortline.local"
+    demo_login_role: str = "analyst"  # "analyst" (can try everything non-admin) or "viewer" (read-only)
     max_upload_mb: int = 10
     max_pages: int = 20
     max_image_pixels: int = 40_000_000
