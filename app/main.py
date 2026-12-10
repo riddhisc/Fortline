@@ -4,6 +4,7 @@ import time
 import uuid
 from contextlib import asynccontextmanager
 
+import httpx
 from fastapi import Depends, FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import JSONResponse
@@ -112,6 +113,36 @@ async def _portline_worker_loop(stop_event: asyncio.Event) -> None:
             pass
 
 
+async def _wake_portline(stop_event: asyncio.Event) -> None:
+    """Free hosting sleeps idle services. Ask Portline to start, and close the circuit breaker once it answers.
+
+    Skipped for a local Portline. Uses plain HTTP so these attempts do not count as failures.
+    """
+    from app.services.portline_client import _GLOBAL_CIRCUIT_BREAKER
+
+    base_url = get_settings().portline_base_url.rstrip("/")
+    if base_url.startswith(("http://localhost", "http://127.0.0.1")):
+        return
+    log = logging.getLogger("fortline.startup")
+    async with httpx.AsyncClient(timeout=70.0) as client:
+        for attempt in range(1, 13):
+            if stop_event.is_set():
+                return
+            try:
+                response = await client.get(f"{base_url}/health")
+                if response.is_success:
+                    _GLOBAL_CIRCUIT_BREAKER.record_success()
+                    log.info("Portline is awake (attempt %s)", attempt)
+                    return
+            except httpx.HTTPError as exc:
+                log.info("Portline is not up yet (attempt %s): %s", attempt, type(exc).__name__)
+            try:
+                await asyncio.wait_for(stop_event.wait(), timeout=5.0)
+            except TimeoutError:
+                pass
+    log.warning("Portline did not wake up within the startup window")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     init_db()
@@ -128,6 +159,8 @@ async def lifespan(_app: FastAPI):
     elif settings.enable_portline_worker:
         logging.getLogger("fortline.startup").info("Starting API-owned Portline worker: portline=1 document=0")
         worker_tasks.append(asyncio.create_task(_portline_worker_loop(stop_event)))
+
+    worker_tasks.append(asyncio.create_task(_wake_portline(stop_event)))
 
     yield
 

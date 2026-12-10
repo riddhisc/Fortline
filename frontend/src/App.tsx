@@ -112,12 +112,18 @@ export function App() {
               className="mb-4 flex flex-col gap-3 rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn md:flex-row md:items-center md:justify-between"
             >
               <div>
-                <p className="font-semibold text-fg">Fortline API is offline</p>
-                <p className="mt-1 text-xs text-warn/90">
-                  The web app cannot reach <code className="rounded bg-ink/10 px-1 py-0.5">/health</code>. Start the local stack with{" "}
-                  <code className="rounded bg-ink/10 px-1.5 py-0.5">scripts/dev.ps1</code> (Windows) or{" "}
-                  <code className="rounded bg-ink/10 px-1.5 py-0.5">./scripts/dev.sh</code> (Linux/macOS). Retrying automatically every 4s.
-                </p>
+                <p className="font-semibold text-fg">{import.meta.env.DEV ? "Fortline API is offline" : "Waking up the Fortline server…"}</p>
+                {import.meta.env.DEV ? (
+                  <p className="mt-1 text-xs text-warn/90">
+                    The web app cannot reach <code className="rounded bg-ink/10 px-1 py-0.5">/health</code>. Start the local stack with{" "}
+                    <code className="rounded bg-ink/10 px-1.5 py-0.5">scripts/dev.ps1</code> (Windows) or{" "}
+                    <code className="rounded bg-ink/10 px-1.5 py-0.5">./scripts/dev.sh</code> (Linux/macOS). Retrying automatically every 4s.
+                  </p>
+                ) : (
+                  <p className="mt-1 text-xs text-warn/90">
+                    The server sleeps when it has been idle and is starting now. This usually takes under a minute, and this page keeps retrying by itself every 4 seconds.
+                  </p>
+                )}
               </div>
               <button
                 type="button"

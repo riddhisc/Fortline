@@ -61,6 +61,8 @@ services:
     envVars:
       - key: VITE_API_URL
         sync: false
+      - key: VITE_PORTLINE_URL
+        sync: false
     routes:
       - type: rewrite
         source: "/*"
