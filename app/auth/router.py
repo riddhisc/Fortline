@@ -90,4 +90,5 @@ def refresh(payload: RefreshRequest, session: Session = Depends(get_db)) -> dict
 
 @router.get("/me")
 def me(user: User = Depends(current_user)) -> dict:
-    return {"id": str(user.id), "email": user.email, "full_name": user.full_name, "role": user.role}
+    is_demo = user.email.lower() == get_settings().demo_login_email.strip().lower()
+    return {"id": str(user.id), "email": user.email, "full_name": user.full_name, "role": user.role, "is_demo": is_demo}

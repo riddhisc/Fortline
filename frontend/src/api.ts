@@ -39,6 +39,29 @@ async function startSession(path: string, body?: unknown): Promise<void> {
   if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
 }
 
+/** Trade the stored refresh token for a new access token. Returns false if there is none or it expired. */
+async function refreshSession(): Promise<boolean> {
+  const refresh = localStorage.getItem(REFRESH_KEY);
+  if (!refresh) return false;
+  try {
+    const response = await fetchWithWake(apiUrl("/auth/refresh"), {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ refresh_token: refresh }),
+    });
+    const data = await readJson(response);
+    if (!response.ok || !data?.access_token) {
+      localStorage.removeItem(REFRESH_KEY);
+      return false;
+    }
+    localStorage.setItem(TOKEN_KEY, data.access_token);
+    if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** Sign in with an email and password and keep the tokens for later requests. */
 export const login = (email: string, password: string) => startSession("/auth/login", { email, password });
 
@@ -100,7 +123,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
   let response = await sendOrExplain();
   if (response.status === 401) {
     localStorage.removeItem(TOKEN_KEY);
-    await autoLogin();
+    if (!(await refreshSession())) await autoLogin();
     if (localStorage.getItem(TOKEN_KEY)) response = await sendOrExplain();
   }
   const data = await readJson(response);
@@ -157,6 +180,7 @@ export const api = {
   portlineStatus: () => request<PortlineStatus>("/integrations/portline/status"),
   runScenario: (scenario: string) => request<{ scenario: string; job_ref: string; created_through: string }>(`/integrations/portline/scenarios/${scenario}`, { method: "POST" }),
   journey: (jobRef: string) => request<Journey>(`/jobs/${encodeURIComponent(jobRef)}/journey`),
+  me: () => request<Me>("/auth/me"),
   knownPortlineJobs: () => request<KnownPortlineJob[]>("/integrations/portline/jobs"),
   getMode: () => request<{ mode: string; break_it: boolean }>("/integration/mode"),
   setMode: (payload: { break_it?: boolean; mode?: string }) =>
@@ -266,6 +290,7 @@ export type DocumentRow = {
 };
 export type DocumentDetail = DocumentRow & { pages: DocumentPage[] };
 export type JobRow = DocumentJob & { document_id: string; locked_by: string | null; locked_at: string | null; duration_ms: number | null };
+export type Me = { id: string; email: string; full_name: string; role: string; is_demo: boolean };
 export type KnownPortlineJob = { job_ref: string; container_no: string | null };
 
 export type Claim = {
