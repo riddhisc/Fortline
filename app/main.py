@@ -173,9 +173,10 @@ async def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
     )
 
 
-@app.get("/")
-def root(_user=Depends(current_user)) -> dict:
-    return {"name": "NEXUS AI", "docs": "/docs", "health": "/api/v1/health"}
+@app.get("/", include_in_schema=False)
+def root() -> dict:
+    # Public on purpose: opening the API URL in a browser should say what it is, not "Bearer token required".
+    return {"name": "Fortline API", "status": "ok", "health": "/health", "app_routes": "/api/v1 (sign-in required)"}
 
 
 @app.get("/health", include_in_schema=False)

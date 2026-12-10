@@ -1,38 +1,87 @@
 export class ApiError extends Error {}
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
+const TOKEN_KEY = "nexus.access_token";
+const REFRESH_KEY = "nexus.refresh_token";
 
-async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
-  const loginIfNeeded = async () => {
-    if (path === "/auth/login" || path === "/auth/refresh") return;
-    const login = await fetch("/api/v1/auth/login", {
+/** Fired when the API says the visitor is not signed in; the App shows the sign-in screen. */
+export const AUTH_REQUIRED_EVENT = "fortline:auth-required";
+
+const apiUrl = (path: string) => `${API_BASE_URL}/api/v1${path}`;
+
+async function readJson(response: Response): Promise<any> {
+  const text = await response.text();
+  if (!text) return null;
+  try {
+    return JSON.parse(text);
+  } catch {
+    return undefined; // body was not JSON (for example an HTML page from the wrong host)
+  }
+}
+
+/** Sign in with an email and password and keep the tokens for later requests. */
+export async function login(email: string, password: string): Promise<void> {
+  let response: Response;
+  try {
+    response = await fetch(apiUrl("/auth/login"), {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ email: "admin@nexus.local", password: "nexus-admin" }),
+      body: JSON.stringify({ email, password }),
     });
-    if (login.ok) localStorage.setItem("nexus.access_token", (await login.json()).access_token);
+  } catch {
+    throw new ApiError("Cannot reach the Fortline API. It may be waking up; try again in about 30 seconds.");
+  }
+  const data = await readJson(response);
+  if (!response.ok) throw new ApiError(data?.error?.message || `Sign-in failed (${response.status})`);
+  if (!data?.access_token) throw new ApiError("The server answered, but not like the Fortline API. Check that VITE_API_URL points at the API service.");
+  localStorage.setItem(TOKEN_KEY, data.access_token);
+  if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
+}
+
+export function logout() {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+  window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
+}
+
+async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
+  // Local dev and docker-compose serve the API from the same origin and ship the demo admin,
+  // so sign in automatically there. A deployed build (VITE_API_URL set) shows the sign-in screen.
+  const autoLogin = async () => {
+    if (API_BASE_URL) return;
+    try {
+      await login("admin@nexus.local", "nexus-admin");
+    } catch {
+      /* fall through: the request below will report 401 and the sign-in screen opens */
+    }
   };
-  if (!localStorage.getItem("nexus.access_token")) await loginIfNeeded();
+  if (!localStorage.getItem(TOKEN_KEY)) await autoLogin();
 
   const send = () => {
     const headers = new Headers(init.headers);
-    const accessToken = localStorage.getItem("nexus.access_token");
+    const accessToken = localStorage.getItem(TOKEN_KEY);
     if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
     headers.set("X-Actor", "authenticated-user");
     if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
-    return fetch(`${API_BASE_URL}/api/v1${path}`, { ...init, headers });
+    return fetch(apiUrl(path), { ...init, headers });
   };
 
   let response = await send();
-  if (response.status === 401 && path !== "/auth/login" && path !== "/auth/refresh") {
-    localStorage.removeItem("nexus.access_token");
-    await loginIfNeeded();
-    response = await send();
+  if (response.status === 401) {
+    localStorage.removeItem(TOKEN_KEY);
+    await autoLogin();
+    if (localStorage.getItem(TOKEN_KEY)) response = await send();
   }
-  const text = await response.text();
-  const data = text ? JSON.parse(text) : null;
+  const data = await readJson(response);
+  if (response.status === 401) {
+    window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
+    throw new ApiError("Please sign in to continue.");
+  }
   if (!response.ok) {
     throw new ApiError(data?.error?.message || `Request failed (${response.status})`);
+  }
+  if (data === undefined) {
+    throw new ApiError("The server returned something that is not JSON. Check that VITE_API_URL points at the API service.");
   }
   return data as T;
 }
@@ -128,8 +177,8 @@ export const api = {
     return request<DocumentRow>("/documents", { method: "POST", body });
   },
   documentFile: async (id: string) => {
-    const token = localStorage.getItem("nexus.access_token");
-    const response = await fetch(`/api/v1/documents/${id}/file`, { headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    const token = localStorage.getItem(TOKEN_KEY);
+    const response = await fetch(apiUrl(`/documents/${id}/file`), { headers: token ? { Authorization: `Bearer ${token}` } : {} });
     if (!response.ok) throw new ApiError(`Request failed (${response.status})`);
     return URL.createObjectURL(await response.blob());
   },

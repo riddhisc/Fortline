@@ -1,7 +1,9 @@
 import { NavLink, Navigate, Route, Routes } from "react-router-dom";
-import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { Activity, AlertTriangle, ArrowUpRight, Bot, Boxes, FileText, LayoutDashboard, PlugZap, Route as RouteIcon, Moon, Settings2, ShieldCheck, Sun } from "lucide-react";
-import { api } from "./api";
+import { AUTH_REQUIRED_EVENT, api } from "./api";
+import { LoginPage } from "./pages/Login";
 import { useTheme } from "./theme";
 import { ApprovalsPage } from "./pages/Approvals";
 import { AskPage } from "./pages/Ask";
@@ -29,6 +31,13 @@ const links = [
 
 export function App() {
   const { theme, toggle } = useTheme();
+  const queryClient = useQueryClient();
+  const [authRequired, setAuthRequired] = useState(false);
+  useEffect(() => {
+    const open = () => setAuthRequired(true);
+    window.addEventListener(AUTH_REQUIRED_EVENT, open);
+    return () => window.removeEventListener(AUTH_REQUIRED_EVENT, open);
+  }, []);
   const health = useQuery({
     queryKey: ["server-health"],
     queryFn: api.health,
@@ -112,6 +121,9 @@ export function App() {
               </button>
             </div>
           )}
+          {authRequired ? (
+            <LoginPage onSuccess={() => { setAuthRequired(false); void queryClient.invalidateQueries(); }} />
+          ) : (
           <Routes>
             <Route path="/" element={<DashboardPage />} />
             <Route path="/ask" element={<AskPage />} />
@@ -126,6 +138,7 @@ export function App() {
             <Route path="/intake" element={<IntakePage />} />
             <Route path="/documents" element={<DocumentsPage />} />
           </Routes>
+          )}
         </main>
       </div>
     </div>
