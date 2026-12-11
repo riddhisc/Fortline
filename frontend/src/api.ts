@@ -181,6 +181,8 @@ export const api = {
   runScenario: (scenario: string) => request<{ scenario: string; job_ref: string; created_through: string }>(`/integrations/portline/scenarios/${scenario}`, { method: "POST" }),
   journey: (jobRef: string) => request<Journey>(`/jobs/${encodeURIComponent(jobRef)}/journey`),
   me: () => request<Me>("/auth/me"),
+  requestPickup: (id: string, body: { to_address: string }) =>
+    request<{ job_ref: string; container_no: string; status: string }>(`/exceptions/${id}/request-pickup`, { method: "POST", body: JSON.stringify(body) }),
   users: () => request<UserRow[]>("/users"),
   createUser: (body: { email: string; full_name: string; role: string; password: string }) =>
     request<UserRow>("/users", { method: "POST", body: JSON.stringify(body) }),

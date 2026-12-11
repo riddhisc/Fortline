@@ -6,7 +6,7 @@ import io
 import json
 from datetime import datetime
 from pathlib import Path
-from uuid import UUID, uuid4
+from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
 from fastapi.responses import FileResponse, PlainTextResponse, Response
@@ -1323,3 +1323,50 @@ def retry_job(job_id: UUID, session: Session = Depends(get_db), _user: User = De
         document.status_message = "Retry queued."
     session.flush()
     return {"id": str(row.id), "status": row.status, "document_id": str(row.document_id)}
+
+
+class PickupRequestInput(BaseModel):
+    to_address: str = Field(min_length=3, max_length=300)
+    from_node: str = ""
+    container_no: str = ""
+
+
+@router.post("/exceptions/{exception_id}/request-pickup", status_code=201)
+def request_pickup(
+    exception_id: UUID,
+    payload: PickupRequestInput,
+    session: Session = Depends(get_db),
+    user: User = Depends(require_roles("admin", "analyst")),
+) -> dict:
+    """Ask Portline to send a truck for the container behind a free-days exception."""
+    from app.services.portline_client import PortlineClient
+
+    row = session.scalar(select(ShipmentException).where(ShipmentException.id == exception_id))
+    if row is None:
+        raise AppError("not_found", "Exception not found.", status=404)
+    shipment = session.get(Shipment, row.shipment_id)
+    job_ref = getattr(shipment, "job_ref", None)
+    if not job_ref:
+        raise AppError("no_portline_job", "This shipment is not linked to a Portline job yet.", status=422)
+    containers = [c for c in (shipment.container_numbers or []) if c]
+    container_no = (payload.container_no or shipment.container_no or (containers[0] if containers else "")).strip()
+    if not container_no:
+        raise AppError("no_container", "This shipment has no container number to pick up.", status=422)
+    from_node = (payload.from_node or shipment.pod or shipment.destination_port or "Port").strip()
+    body = {
+        "job_ref": job_ref,
+        "container_no": container_no,
+        "from_node": from_node,
+        "to_address": payload.to_address.strip(),
+        "requested_by_system": "fortline",
+    }
+    # Same exception + container + address always maps to the same key, so a double click cannot book two trucks.
+    key = str(uuid5(NAMESPACE_URL, f"fortline-pickup:{row.id}:{container_no}:{body['to_address']}"))
+    result = PortlineClient().request("POST", "/api/pickup-requests", json_data=body, idempotency_key=key)
+    session.add(ExceptionEvent(
+        exception_id=row.id, event_type="comment", actor_id=user.id,
+        body=f"Pickup requested in Portline for {container_no} to {body['to_address']}.",
+        payload={"pickup_request": result.get("id") if isinstance(result, dict) else None},
+    ))
+    session.flush()
+    return {"job_ref": job_ref, "container_no": container_no, "status": (result or {}).get("status", "pending")}
