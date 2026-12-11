@@ -1,12 +1,7 @@
 import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { api } from "../api";
-
-const PORTLINE_WEB_URL = (import.meta.env.VITE_PORTLINE_WEB_URL || "https://portline-web.onrender.com").replace(/\/$/, "");
-
-function PortlineLink({ children }: { children: string }) {
-  return <a href={PORTLINE_WEB_URL} target="_blank" rel="noopener noreferrer" className="font-semibold text-accent underline-offset-2 hover:underline">{children} ↗</a>;
-}
+import { PortlineLink } from "../components/PortlineLink";
 
 const time = (value?: string | null) => value ? new Date(value).toLocaleString("en-IN", { timeZone: "Asia/Kolkata" }) : "Not recorded";
 
