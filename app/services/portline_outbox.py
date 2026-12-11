@@ -322,14 +322,28 @@ def _ingest_events(session: Session, client: PortlineClient, job_ref: str) -> in
     return ingested
 
 
+# In-memory progress of the poll: only jobs changed since the last successful poll are re-read, and every
+# FULL_RECONCILE_EVERY-th poll (or the first one after a restart) re-checks everything.
+_POLL_STATE: dict[str, Any] = {"watermark": None, "polls": 0}
+FULL_RECONCILE_EVERY = 30
+POLL_OVERLAP = timedelta(minutes=2)
+POLL_PAGE_LIMIT = 500
+
+
 def poll_repair_portline_jobs(
     session: Session,
     client: PortlineClient | None = None,
     updated_since: datetime | None = None,
+    full: bool = False,
 ) -> dict[str, Any]:
     """Poll Portline for jobs and ingest any missing events without duplicates."""
     client = client or PortlineClient()
-    jobs_response = client.get_jobs(updated_since=updated_since)
+    started = datetime.now(UTC)
+    _POLL_STATE["polls"] += 1
+    watermark = _POLL_STATE["watermark"]
+    if updated_since is None and not full and watermark is not None and _POLL_STATE["polls"] % FULL_RECONCILE_EVERY != 0:
+        updated_since = watermark - POLL_OVERLAP
+    jobs_response = client.get_jobs(updated_since=updated_since, limit=POLL_PAGE_LIMIT)
     job_items = jobs_response if isinstance(jobs_response, list) else jobs_response.get("items", [])
 
     repaired_jobs = 0
@@ -348,6 +362,7 @@ def poll_repair_portline_jobs(
         if created or new_events:
             repaired_jobs += 1
 
+    _POLL_STATE["watermark"] = started
     return {
         "jobs_inspected": len(job_items),
         "jobs_repaired": repaired_jobs,

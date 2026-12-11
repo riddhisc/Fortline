@@ -44,7 +44,7 @@ class FakeClient:
             "payload": {"truck_name": "MH04AB1234", "driver_name": "Ramesh"},
         }]
 
-    def get_jobs(self, updated_since=None):
+    def get_jobs(self, updated_since=None, limit=50):
         return [self.get_job("JOB-2026-000047")]
 
 

@@ -260,5 +260,5 @@ def trigger_poll_repair(
 ) -> dict:
     from app.services.portline_outbox import poll_repair_portline_jobs
 
-    result = poll_repair_portline_jobs(session)
+    result = poll_repair_portline_jobs(session, full=True)
     return result
