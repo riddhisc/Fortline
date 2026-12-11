@@ -1,3 +1,4 @@
+import { PortlineLink } from "../components/PortlineLink";
 import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { api, type ExceptionRow } from "../api";
@@ -79,7 +80,7 @@ export function ExceptionsPage() {
                 <button className="rounded border px-2 py-1 text-xs" onClick={() => update.mutate("resolved")}>Resolve</button>
                 <button className="rounded border px-2 py-1 text-xs" onClick={() => update.mutate("dismissed")}>Dismiss</button>
               </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2"><Evidence title="Fortline evidence" value={selected.evidence?.fortline} /><Evidence title="Portline evidence" value={selected.evidence?.portline} /></div>
+              <div className="mt-3 grid gap-2 sm:grid-cols-2"><Evidence title="Fortline evidence" value={selected.evidence?.fortline} /><Evidence title="Portline evidence" value={selected.evidence?.portline} /></div><p className="mt-2 text-xs text-muted">Road and truck data comes from Portline. To act on it (assign a truck, update a delivery), <PortlineLink>open Portline</PortlineLink>.</p>
               <pre className="mt-3 max-h-48 overflow-auto rounded-md bg-slate-950 p-3 text-xs text-slate-100">{JSON.stringify(selected.evidence, null, 2)}</pre>
               <div className="mt-3 border-t pt-3">
                 <p className="text-xs font-semibold uppercase text-muted">Timeline</p>
