@@ -22,6 +22,7 @@ from app.rules.cross_system import CrossSystemView, evaluate_cross_system
 from app.rules.engine import evaluate
 from app.rules.types import EventView, Finding, LineView, ShipmentView
 from app.services.audit import write_audit
+from app.services.portline_outbox import emit_exception_event
 from app.services.settings_store import rule_config_map, settings_map
 
 SEVERITY_RANK = {"low": 0, "medium": 1, "high": 2}
@@ -210,6 +211,7 @@ def run_scan(session: Session, actor: str, shipment_id=None, today: date | None 
             reopened.resolved_by = None
             reopened.version += 1
             session.add(ExceptionEvent(exception_id=reopened.id, event_type="reopened", body="Condition returned", payload=evidence))
+            emit_exception_event(session, reopened, "opened")
             updated += 1
             continue
         row = ShipmentException(
@@ -220,6 +222,7 @@ def run_scan(session: Session, actor: str, shipment_id=None, today: date | None 
         session.add(row)
         session.flush()
         session.add(ExceptionEvent(exception_id=row.id, event_type="created", body="Rule fired", payload=evidence))
+        emit_exception_event(session, row, "opened")
         created += 1
     for row in existing_rows:
         if row.status in {"open", "investigating", "pending_info"} and (row.shipment_id, row.rule_code, row.fingerprint) not in active_keys:
@@ -227,6 +230,7 @@ def run_scan(session: Session, actor: str, shipment_id=None, today: date | None 
             row.resolved_at = datetime.now(UTC)
             row.version += 1
             session.add(ExceptionEvent(exception_id=row.id, event_type="auto_resolved", body="Condition cleared", payload={}))
+            emit_exception_event(session, row, "resolved", "Condition cleared automatically")
             resolved += 1
 
     session.flush()

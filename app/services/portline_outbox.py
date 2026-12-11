@@ -95,6 +95,37 @@ def enqueue_outbound_event(
     return outbox_row
 
 
+def emit_exception_event(
+    session: Session,
+    row: ShipmentException,
+    kind: str,
+    resolution: str = "",
+) -> OutboxEvent | None:
+    """Tell Portline when an exception opens or resolves on a shipment that is linked to a Portline job.
+
+    Skipped when Portline is not configured or the shipment has no job_ref, so local runs and tests
+    do not pile up undeliverable events. The event is written in the caller's transaction (outbox pattern).
+    """
+    if not get_settings().portline_api_key.strip():
+        return None
+    shipment = session.get(Shipment, row.shipment_id)
+    job_ref = getattr(shipment, "job_ref", None)
+    if not job_ref:
+        return None
+    if kind == "opened":
+        return enqueue_outbound_event(session, job_ref, "exception.opened", {
+            "exception_id": str(row.id),
+            "severity": row.severity,
+            "category": row.rule_code,
+            "description": row.summary or row.title or row.rule_code,
+        })
+    return enqueue_outbound_event(session, job_ref, "exception.resolved", {
+        "exception_id": str(row.id),
+        "resolved_at": (row.resolved_at or utcnow()).isoformat(),
+        "resolution": resolution or row.resolution_note or row.status,
+    })
+
+
 def dispatch_outbox_events(
     session: Session,
     client: PortlineClient | None = None,

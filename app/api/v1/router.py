@@ -658,6 +658,8 @@ def patch_exception(
         if payload.status in {"resolved", "dismissed"}:
             row.resolved_at = datetime.now()
             row.resolved_by = user.id
+            from app.services.portline_outbox import emit_exception_event
+            emit_exception_event(session, row, "resolved", payload.resolution_note or payload.status)
     if payload.assigned_to is not None:
         if session.get(User, payload.assigned_to) is None:
             raise AppError("not_found", "Assignee not found.", status=404)
