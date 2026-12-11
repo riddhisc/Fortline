@@ -181,6 +181,9 @@ export const api = {
   runScenario: (scenario: string) => request<{ scenario: string; job_ref: string; created_through: string }>(`/integrations/portline/scenarios/${scenario}`, { method: "POST" }),
   journey: (jobRef: string) => request<Journey>(`/jobs/${encodeURIComponent(jobRef)}/journey`),
   me: () => request<Me>("/auth/me"),
+  users: () => request<UserRow[]>("/users"),
+  createUser: (body: { email: string; full_name: string; role: string; password: string }) =>
+    request<UserRow>("/users", { method: "POST", body: JSON.stringify(body) }),
   knownPortlineJobs: () => request<KnownPortlineJob[]>("/integrations/portline/jobs"),
   getMode: () => request<{ mode: string; break_it: boolean }>("/integration/mode"),
   setMode: (payload: { break_it?: boolean; mode?: string }) =>
@@ -402,3 +405,5 @@ export type DashboardSummary = {
   delays_by_port: { port: string; late_count: number; total_count: number }[];
   recent_activity: { event_type: string; actor: string; timestamp: string }[];
 };
+
+export type UserRow = { id: string; email: string; full_name: string; role: string; is_active: boolean };
