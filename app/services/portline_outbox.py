@@ -14,7 +14,14 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.models.entities import OutboxEvent, PortlineJob, SyncRun, utcnow
+from app.models.entities import (
+    OutboxEvent,
+    PortlineJob,
+    Shipment,
+    ShipmentException,
+    SyncRun,
+    utcnow,
+)
 from app.services.portline_client import CircuitBreakerOpenError, PortlineClient
 from app.services.portline_webhook import load_event_schema, process_inbound_portline_event
 
