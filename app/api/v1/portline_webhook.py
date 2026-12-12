@@ -157,10 +157,15 @@ async def receive_portline_event(
 
     # 2. Raw body extraction & HMAC verification
     raw_body = await request.body()
+    raw_path = request.scope.get("raw_path") or request.url.path.encode()
+    query = request.scope.get("query_string") or b""
+    target = raw_path.decode() + (f"?{query.decode()}" if query else "")
     verify_hmac_signature(
         raw_body=raw_body,
         signature_header=x_signature,
         secret=settings.portline_to_fortline_secret,
+        method=request.method,
+        target=target,
     )
 
     # 3. JSON body parsing

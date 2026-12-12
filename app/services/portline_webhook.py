@@ -5,6 +5,7 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import os
 import re
 import time
 import uuid
@@ -92,6 +93,8 @@ def verify_hmac_signature(
     signature_header: str | None,
     secret: str,
     clock_skew_seconds: int = 300,
+    method: str | None = None,
+    target: str | None = None,
 ) -> None:
     """Verify mutual system HMAC signature: X-Signature: t=<unix>,v1=<hex>."""
     if not signature_header:
@@ -102,7 +105,7 @@ def verify_hmac_signature(
         )
 
     parts = dict(kv.split("=", 1) for kv in signature_header.split(",") if "=" in kv)
-    if "t" not in parts or "v1" not in parts:
+    if "t" not in parts or ("v1" not in parts and "v2" not in parts):
         raise AppError(
             code="invalid_signature_format",
             message="X-Signature header must contain t=<timestamp> and v1=<signature>",
@@ -126,6 +129,18 @@ def verify_hmac_signature(
             status=401,
         )
 
+    if method is not None and target is not None and "v2" in parts:
+        v2_msg = f"v2.{ts}.{method.upper()}.{target}.".encode() + raw_body
+        expected_v2 = hmac.new(secret.encode("utf-8"), v2_msg, hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(expected_v2, parts["v2"].lower()):
+            raise AppError(code="invalid_signature", message="HMAC signature verification failed", status=401)
+        return
+    if os.environ.get("HMAC_REQUIRE_V2", "").strip().lower() in {"1", "true", "yes"} or "v1" not in parts:
+        raise AppError(
+            code="signature_v2_required",
+            message="Signature must bind the request method and path (v2)",
+            status=401,
+        )
     to_sign = f"{ts}.".encode() + raw_body
     expected_v1 = hmac.new(secret.encode("utf-8"), to_sign, hashlib.sha256).hexdigest()
 

@@ -110,15 +110,19 @@ class PortlineClient:
         content: bytes,
         request_id: str | None = None,
         idempotency_key: str | None = None,
+        method: str = "POST",
+        target: str = "/",
     ) -> dict[str, str]:
         t = int(time.time())
         to_sign = f"{t}.".encode() + content
         sig = hmac.new(self.secret.encode("utf-8"), to_sign, hashlib.sha256).hexdigest()
+        v2_msg = f"v2.{t}.{method.upper()}.{target}.".encode() + content
+        sig2 = hmac.new(self.secret.encode("utf-8"), v2_msg, hashlib.sha256).hexdigest()
 
         headers = {
             "Content-Type": "application/json",
             "X-Api-Key": self.api_key,
-            "X-Signature": f"t={t},v1={sig}",
+            "X-Signature": f"t={t},v1={sig},v2={sig2}",
             "X-Request-ID": request_id or str(uuid.uuid4()),
         }
         if idempotency_key:
@@ -148,6 +152,8 @@ class PortlineClient:
         )
         headers = self._sign_request(
             content=raw_body,
+            method=method,
+            target=httpx.URL(url, params=params).raw_path.decode(),
             request_id=request_id,
             idempotency_key=idempotency_key,
         )
