@@ -153,6 +153,7 @@ secret environment values.
 - PDF upload works for invoices and packing lists with a text layer; scanned image-only PDFs are marked needs_review.
 - One tenant. `tenant_id` is not on the tables.
 - The free-tier host, if you deploy the API, can sleep. The UI says so while `/health` is down.
+- The poll-repair progress marker is kept in memory, so the first poll after a restart re-checks every job. Portline's job list has no paging cursor, so one poll covers at most 500 jobs.
 - Playwright smoke is in `frontend/e2e`. On some Windows machines Application Control blocks the Chromium binary; CI on Linux runs it.
 
 ## Next steps
@@ -226,6 +227,26 @@ docker compose -f docker-compose.stack.yml up -d --build
 powershell -ExecutionPolicy Bypass -File .\scripts\dev-stack.ps1
 powershell -ExecutionPolicy Bypass -File .\scripts\demo-run.ps1
 ```
+
+<!-- integration-updates:start -->
+### Integration behaviour in detail
+
+**Fortline to Portline, driven by real actions.** Opening an exception (from a scan) and resolving or dismissing one now queue `exception.opened` and `exception.resolved` through the outbox, but only for shipments that have a `job_ref` and only when `PORTLINE_API_KEY` is set. Portline shows them in that shipment's history.
+
+**Pickup requests.** A `free_days_pickup_gap` exception has a **Request a pickup** box on the Exceptions page. It sends the container and a delivery address to Portline (`POST /api/pickup-requests`). The idempotency key is derived from the exception, container and address, so a double click books one truck. The request is logged on the exception's timeline.
+
+**Journey page.** Pick any job Fortline knows about from the list. If a job exists in Portline but Fortline has not seen it yet, Fortline fetches it on demand; if it does not exist, the page says so.
+
+**Links into Portline.** Wherever data has to be created in Portline (Integration, Exceptions, Settings, Journey) there is an "Open Portline" link. Set `VITE_PORTLINE_WEB_URL` for the web build if your Portline web URL differs from the default.
+
+**Accounts and roles.** The avatar in the top bar opens an account card (name, email, role, Sign out). Roles are `viewer` (read-only), `analyst` (works exceptions and approvals) and `admin` (also manages users). The shared demo login is an analyst. Admins who are not on the demo account see a **Users** panel in Settings to list and add users.
+
+**Request signing (v2).** Requests in both directions are signed with `X-Signature: t=<unix>,v1=<hex>,v2=<hex>`. `v1` covers the timestamp and body. `v2` also covers the HTTP method and the path plus query, so a captured request cannot be replayed on another endpoint. Receivers accept either, so the two services can be upgraded in any order. After both are deployed, set `HMAC_REQUIRE_V2=true` on both API services to reject v1-only requests.
+
+**Poll repair.** The background poll is a safety net for missed webhooks. It reads only jobs changed since the last successful poll (with a 2 minute overlap), up to 500 per poll, and re-checks everything on the first poll after a restart and every 30th poll after that. `POST /api/integrations/portline/poll-repair` always does a full check. Event ids are derived deterministically, so repeats are ignored.
+
+**Cold starts on free hosting.** The login page shows a "waking up" banner and waits for the API instead of failing, and the API calls retry while it boots. Background workers run off the event loop, so a sleeping Portline cannot block logins. `.github/workflows/keepalive.yml` pings both services' `/health` every 10 minutes during working hours (UTC 04:00 to 13:59); set the repository variables `FORTLINE_API_URL` and `PORTLINE_API_URL` for it to run.
+<!-- integration-updates:end -->
 
 ### Running tests from a fresh Command Prompt (Windows cmd.exe):
 1. Navigate to the project folder:

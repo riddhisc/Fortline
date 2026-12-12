@@ -97,6 +97,16 @@ Uploaded documents currently use `LocalStorage`, configured here as `/tmp/fortli
 
 Free services can sleep after inactivity and take about a minute to wake. The health check, migration retry, 30-second Portline timeout, in-process workers, and 180-second outbox retry window are designed for that behavior. They do not create an SLA or remove provider-specific runtime, storage, egress, or quota limits.
 
+<!-- integration-updates:start -->
+## Keeping the free tier awake and signing requests
+
+- **Keep-alive:** the `keepalive` GitHub workflow pings `/health` on both services every 10 minutes during working hours. Add the repository variables `FORTLINE_API_URL` and `PORTLINE_API_URL` (Settings, Secrets and variables, Actions, Variables). Render still spins an idle service down after 15 minutes without traffic and takes about a minute to wake, so the workflow narrows the gap but does not remove it.
+- **Waking banner:** the login page shows a banner while the API starts and retries instead of reporting an error.
+- **Request signing:** both services send and accept v1 and v2 signatures. When both are deployed, set `HMAC_REQUIRE_V2=true` on both API services and redeploy them.
+- **Links into Portline:** set `VITE_PORTLINE_WEB_URL` on the static site if your Portline web URL is not `https://portline-web.onrender.com`.
+- **Deploys are manual** on this setup: after each push, use Manual Deploy, Deploy latest commit on every service you changed.
+<!-- integration-updates:end -->
+
 ## Verification
 
 ```powershell
