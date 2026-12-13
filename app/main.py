@@ -15,6 +15,7 @@ from app.auth.router import router as auth_router
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.logging import configure_logging
+from app.core.ratelimit import limit_ip
 from app.core.security import current_user, hash_password
 from app.db.base import Base
 from app.db.session import get_engine, get_session_factory
@@ -195,7 +196,8 @@ app.add_middleware(
 )
 app.include_router(portline_webhook_router)
 app.include_router(auth_router)
-app.include_router(router, dependencies=[Depends(current_user)])
+# Rate limit first, so a flood of bad or missing tokens is throttled before any other work.
+app.include_router(router, dependencies=[Depends(limit_ip("api")), Depends(current_user)])
 
 
 @app.middleware("http")
@@ -213,6 +215,7 @@ async def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
     return JSONResponse(
         status_code=exc.status,
         content={"error": {"code": exc.code, "message": exc.message, "details": exc.details}},
+        headers=exc.headers or None,
     )
 
 

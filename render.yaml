@@ -36,6 +36,10 @@ services:
         value: "true"
       - key: LLM_PROVIDER
         value: fake
+      - key: GATEKEEPER_URL
+        sync: false
+      - key: GATEKEEPER_API_KEY
+        sync: false
       - key: PORTLINE_BASE_URL
         sync: false
       - key: PORTLINE_API_KEY

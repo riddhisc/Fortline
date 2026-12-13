@@ -16,6 +16,7 @@ from sqlalchemy.orm import Session, selectinload
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.ratelimit import limit_user
 from app.core.security import (
     actor_header,
     current_user,
@@ -206,7 +207,7 @@ def list_users(session: Session = Depends(get_db), _user: User = Depends(require
              "is_active": row.is_active} for row in session.scalars(select(User).order_by(User.email)).all()]
 
 
-@router.post("/users", status_code=201)
+@router.post("/users", status_code=201, dependencies=[Depends(limit_user("admin_action"))])
 def create_user(payload: UserInput, session: Session = Depends(get_db), _user: User = Depends(require_roles("admin"))) -> dict:
     if payload.role not in {"admin", "analyst", "viewer"}:
         raise AppError("invalid_role", "Role must be admin, analyst, or viewer.")
@@ -300,7 +301,7 @@ def metrics(session: Session = Depends(get_db), _user: User = Depends(require_ro
             "users": session.execute(text("select count(*) from users")).scalar_one()}
 
 
-@router.post("/demo/seed")
+@router.post("/demo/seed", dependencies=[Depends(limit_user("admin_action"))])
 def demo_seed(
     session: Session = Depends(get_db),
     _: str = Depends(require_api_key),
@@ -322,7 +323,7 @@ def demo_seed(
     return result
 
 
-@router.post("/ingest/{entity_type}")
+@router.post("/ingest/{entity_type}", dependencies=[Depends(limit_user("upload"))])
 async def ingest(
     entity_type: str,
     file: UploadFile = File(...),
@@ -569,7 +570,7 @@ def get_shipment(shipment_id: UUID, session: Session = Depends(get_db)) -> dict:
     return result
 
 
-@router.post("/exceptions/scan")
+@router.post("/exceptions/scan", dependencies=[Depends(limit_user("admin_action"))])
 def scan(
     shipment_id: UUID | None = None,
     session: Session = Depends(get_db),
@@ -722,7 +723,7 @@ def investigate_tools() -> list[dict]:
     return TOOL_DOCS
 
 
-@router.post("/investigate")
+@router.post("/investigate", dependencies=[Depends(limit_user("ask"))])
 def investigate(
     payload: dict,
     session: Session = Depends(get_db),
@@ -1040,8 +1041,8 @@ def integration_mode_put(
     return {"mode": applied, "break_it": applied != "ok"}
 
 
-@router.post("/integration/sync")
-@router.post("/integrations/sync")
+@router.post("/integration/sync", dependencies=[Depends(limit_user("admin_action"))])
+@router.post("/integrations/sync", dependencies=[Depends(limit_user("admin_action"))])
 async def integration_sync(
     payload: dict | None = None,
     session: Session = Depends(get_db),
@@ -1112,7 +1113,7 @@ def post_profile(
     return {"id": str(profile.id), "name": profile.name, "column_map": profile.column_map}
 
 
-@router.post("/implementation/run")
+@router.post("/implementation/run", dependencies=[Depends(limit_user("upload"))])
 async def implementation_run(
     file: UploadFile = File(...),
     profile_id: str = Form(...),
@@ -1148,7 +1149,7 @@ def rule_stats(session: Session = Depends(get_db)) -> dict:
     return {"open": [{"rule_code": code, "severity": severity, "count": count} for code, severity, count in rows]}
 
 
-@router.post("/documents", status_code=202)
+@router.post("/documents", status_code=202, dependencies=[Depends(limit_user("upload"))])
 async def upload_document(
     file: UploadFile = File(...),
     shipment_id: UUID | None = Form(default=None),
@@ -1268,7 +1269,7 @@ def patch_document(document_id: UUID, payload: DocumentPatch, session: Session =
     return _document_dict(row)
 
 
-@router.post("/documents/{document_id}/reprocess", status_code=202)
+@router.post("/documents/{document_id}/reprocess", status_code=202, dependencies=[Depends(limit_user("upload"))])
 def reprocess_document(document_id: UUID, session: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))) -> dict:
     row = session.get(Document, document_id)
     if row is None:
@@ -1308,7 +1309,7 @@ def list_jobs(session: Session = Depends(get_db), _user: User = Depends(require_
              "duration_ms": row.duration_ms} for row in rows]
 
 
-@router.post("/jobs/{job_id}/retry", status_code=202)
+@router.post("/jobs/{job_id}/retry", status_code=202, dependencies=[Depends(limit_user("admin_action"))])
 def retry_job(job_id: UUID, session: Session = Depends(get_db), _user: User = Depends(require_roles("admin"))) -> dict:
     row = session.get(Job, job_id)
     if row is None:
@@ -1331,7 +1332,7 @@ class PickupRequestInput(BaseModel):
     container_no: str = ""
 
 
-@router.post("/exceptions/{exception_id}/request-pickup", status_code=201)
+@router.post("/exceptions/{exception_id}/request-pickup", status_code=201, dependencies=[Depends(limit_user("pickup"))])
 def request_pickup(
     exception_id: UUID,
     payload: PickupRequestInput,

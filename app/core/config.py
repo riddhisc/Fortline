@@ -33,6 +33,15 @@ class Settings(BaseSettings):
     demo_login_email: str = "demo@fortline.local"
     demo_login_role: str = "analyst"  # "analyst" (can try everything non-admin) or "viewer" (read-only)
     max_upload_mb: int = 10
+    # Rate limiting (see docs/RATE_LIMITING.md). None means: on in production, off elsewhere.
+    rate_limit_enabled: bool | None = None
+    # Header that carries the real visitor IP. Render's edge (Cloudflare) sets CF-Connecting-IP and a visitor cannot
+    # override it. X-Forwarded-For is deliberately not used: Render appends to whatever the visitor sent.
+    client_ip_header: str = "cf-connecting-ip"
+    # Optional shared limiter (the Gatekeeper service). Empty means: use only the built-in limiter.
+    gatekeeper_url: str = ""
+    gatekeeper_api_key: str = ""
+    gatekeeper_timeout_seconds: float = 0.8
     max_pages: int = 20
     max_image_pixels: int = 40_000_000
     document_storage_path: str = "./storage/documents"
@@ -79,6 +88,12 @@ class Settings(BaseSettings):
     portline_max_retries: int = 3
     outbox_retry_window_seconds: int = 120
     outbox_max_attempts: int = 5
+
+    @property
+    def rate_limit_active(self) -> bool:
+        if self.rate_limit_enabled is not None:
+            return self.rate_limit_enabled
+        return self.app_env.lower() == "production"
 
     @property
     def cors_origin_list(self) -> list[str]:

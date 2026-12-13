@@ -1,0 +1,59 @@
+{
+  "projects": [
+    {
+      "id": "fortline",
+      "name": "Fortline",
+      "version": 1,
+      "failMode": "open",
+      "trustedProxyDepth": 0,
+      "allowlist": [],
+      "denylist": [],
+      "rules": [
+        {
+          "id": "login",
+          "routes": ["/fortline/login"],
+          "algorithm": "sliding_window_counter",
+          "limit": 10,
+          "windowMs": 60000,
+          "penalty": { "challengeAfter": 0, "banAfter": 25, "decayMs": 600000, "banLadderMs": [60000, 600000, 3600000] }
+        },
+        {
+          "id": "demo-login",
+          "routes": ["/fortline/demo_login"],
+          "algorithm": "sliding_window_counter",
+          "limit": 20,
+          "windowMs": 60000
+        },
+        {
+          "id": "ask",
+          "routes": ["/fortline/ask"],
+          "algorithm": "token_bucket",
+          "limit": 15,
+          "windowMs": 60000,
+          "burst": 5
+        },
+        {
+          "id": "upload",
+          "routes": ["/fortline/upload"],
+          "algorithm": "sliding_window_counter",
+          "limit": 10,
+          "windowMs": 60000
+        },
+        {
+          "id": "pickup",
+          "routes": ["/fortline/pickup"],
+          "algorithm": "sliding_window_counter",
+          "limit": 5,
+          "windowMs": 60000
+        },
+        {
+          "id": "admin-action",
+          "routes": ["/fortline/admin_action"],
+          "algorithm": "sliding_window_counter",
+          "limit": 10,
+          "windowMs": 60000
+        }
+      ]
+    }
+  ]
+}

@@ -1,13 +1,14 @@
 import secrets
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.core.ratelimit import enforce
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -38,7 +39,9 @@ def _tokens(user: User) -> dict:
 
 
 @router.post("/login")
-def login(payload: LoginRequest, session: Session = Depends(get_db)) -> dict:
+def login(payload: LoginRequest, request: Request, session: Session = Depends(get_db)) -> dict:
+    enforce(request, "login")
+    enforce(request, "login_account", subject=payload.email.strip().lower())
     user = session.scalar(select(User).where(User.email == payload.email.lower()))
     if user is None or not verify_password(payload.password, user.password_hash):
         raise AppError("invalid_credentials", "Invalid email or password.", status=401)
@@ -54,12 +57,13 @@ def options() -> dict:
 
 
 @router.post("/demo-login")
-def demo_login(session: Session = Depends(get_db)) -> dict:
+def demo_login(request: Request, session: Session = Depends(get_db)) -> dict:
     """Public, and off unless DEMO_LOGIN_ENABLED=true. Signs in a dedicated demo user.
 
     The demo user's password is random and never shown, so the only way in is this endpoint.
     The role is never admin, so a visitor cannot manage users or the Portline admin tools.
     """
+    enforce(request, "demo_login")
     settings = get_settings()
     if not settings.demo_login_enabled:
         raise AppError("demo_disabled", "Demo sign-in is not enabled on this server.", status=404)
@@ -80,7 +84,8 @@ def demo_login(session: Session = Depends(get_db)) -> dict:
 
 
 @router.post("/refresh")
-def refresh(payload: RefreshRequest, session: Session = Depends(get_db)) -> dict:
+def refresh(payload: RefreshRequest, request: Request, session: Session = Depends(get_db)) -> dict:
+    enforce(request, "refresh")
     claims = decode_token(payload.refresh_token, expected_type="refresh")
     user = session.get(User, claims["sub"])
     if user is None or not user.is_active:
