@@ -21,7 +21,7 @@ async function readJson(response: Response): Promise<any> {
   }
 }
 
-async function startSession(path: string, body?: unknown): Promise<void> {
+async function startSession(path: string, body?: unknown, keepRefresh = true): Promise<void> {
   let response: Response;
   try {
     response = await fetchWithWake(apiUrl(path), {
@@ -36,7 +36,9 @@ async function startSession(path: string, body?: unknown): Promise<void> {
   if (!response.ok) throw new ApiError(data?.error?.message || `Sign-in failed (${response.status})`);
   if (!data?.access_token) throw new ApiError("The server answered, but not like the Fortline API. Check that VITE_API_URL points at the API service.");
   localStorage.setItem(TOKEN_KEY, data.access_token);
-  if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
+  // The shared demo account is not remembered: when its short access token expires the sign-in screen returns.
+  if (keepRefresh && data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
+  else localStorage.removeItem(REFRESH_KEY);
 }
 
 /** Trade the stored refresh token for a new access token. Returns false if there is none or it expired. */
@@ -66,7 +68,7 @@ async function refreshSession(): Promise<boolean> {
 export const login = (email: string, password: string) => startSession("/auth/login", { email, password });
 
 /** Open the demo workspace with a limited, passwordless demo account (only when the server enables it). */
-export const demoLogin = () => startSession("/auth/demo-login");
+export const demoLogin = () => startSession("/auth/demo-login", undefined, false);
 
 /** Which extra sign-in choices the server offers. Unknown (offline or waking up) counts as "offer the demo". */
 export async function authOptions(): Promise<{ demo_login: boolean }> {
