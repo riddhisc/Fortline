@@ -102,7 +102,7 @@ textarea:focus-visible {
 
 .fortline-shell { background: radial-gradient(900px 520px at 76% -8%, var(--shell-glow) 0%, transparent 64%), var(--bg); }
 .fortline-sidebar { background: var(--sidebar-bg); border-right: 1px solid rgb(var(--ink) / .1); }
-.fortline-topbar { min-height: 66px; background: var(--topbar-bg); border-bottom: 1px solid rgb(var(--ink) / .1); backdrop-filter: blur(16px); }
+.fortline-topbar { position: relative; z-index: 40; min-height: 66px; background: var(--topbar-bg); border-bottom: 1px solid rgb(var(--ink) / .1); backdrop-filter: blur(16px); }
 .fortline-main { min-height: calc(100vh - 66px); }
 .brand-lockup { display: flex; align-items: center; gap: 11px; }
 .brand-mark { position: relative; display: inline-block; width: 28px; height: 28px; border: 1px solid rgb(var(--accent) / .75); border-radius: 8px; transform: rotate(45deg); }
