@@ -102,7 +102,7 @@ def run_portline_scenario(scenario: str, _user=Depends(require_roles("admin"))) 
     now = datetime.now(UTC)
     client = PortlineClient()
     job = client.request("POST", "/api/jobs", json_data={
-        "customer_name": "Fortline Demo", "type": "Import" if scenario in {"import-pickup", "customs-hold"} else "Export",
+        "customer_name": "MARITERA Demo", "type": "Import" if scenario in {"import-pickup", "customs-hold"} else "Export",
         "origin": "Nhava Sheva", "destination": "Nashik", "port": "JNPT", "cargo": "Scenario cargo",
         "container_no": f"FRTN{uuid.uuid4().hex[:7].upper()}", "eta": (now + timedelta(hours=8)).isoformat(),
     }, idempotency_key=str(uuid.uuid4()))

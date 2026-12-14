@@ -61,7 +61,7 @@ Profile: {profile_name}
 
 ## Mapped columns
 
-| NEXUS field | Customer column |
+| MARITERA field | Customer column |
 | --- | --- |
 {mapped}
 

@@ -14,7 +14,7 @@ def write_answer(question: str, steps: list[dict]) -> dict:
             "summary": "I can't answer that with the available tools.",
             "claims": [],
             "recommended_actions": [],
-            "limitations": [f"NEXUS can answer with these tools: {names}."],
+            "limitations": [f"MARITERA can answer with these tools: {names}."],
         }
 
     claims: list[dict] = []

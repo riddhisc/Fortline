@@ -10,7 +10,7 @@ from app.models.entities import InboundEvent, PortlineJob, RoadLegSnapshot, Ship
 def get_job_journey(session: Session, job_ref: str) -> dict:
     job = session.scalar(select(PortlineJob).options(selectinload(PortlineJob.legs)).where(PortlineJob.job_ref == job_ref))
     if job is None:
-        raise AppError("job_not_found", f"Job {job_ref} was not found in Fortline.", status=404)
+        raise AppError("job_not_found", f"Job {job_ref} was not found in MARITERA.", status=404)
     shipment = session.scalar(select(Shipment).where(Shipment.job_ref == job_ref))
     snapshot = session.get(RoadLegSnapshot, job_ref)
     last_event = session.scalar(select(func.max(InboundEvent.occurred_at)).where(InboundEvent.job_ref == job_ref))
