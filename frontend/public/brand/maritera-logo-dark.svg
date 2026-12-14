@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1840" height="400" viewBox="0 0 460 100" role="img" aria-label="Maritera Geometric Flow logo">
+
+<g transform="translate(0,0) scale(0.82)">
+  <path d="M 10,88 L 10,12 L 50,39 L 90,12 L 90,88 L 70,88 L 70,50 L 50,64 L 30,50 L 30,88 Z" fill="#FFFFFF"/>
+  <path d="M 50,64 L 70,50 L 90,36 L 90,88 L 70,88 L 70,64 Z" fill="#0EC5A6"/>
+</g>
+<text x="112" y="62" font-family="Inter, Arial, sans-serif" font-size="37" font-weight="700" letter-spacing="5" fill="#FFFFFF">MARITERA</text>
+
+</svg>

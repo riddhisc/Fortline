@@ -45,7 +45,7 @@ async function startSession(path: string, body?: unknown, keepRefresh = true): P
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
-    throw new ApiError("Cannot reach the Fortline API after several tries. Please check your connection and try again.");
+    throw new ApiError("Cannot reach the MARITERA API after several tries. Please check your connection and try again.");
   }
   const data = await readJson(response);
   if (!response.ok) {
@@ -55,7 +55,7 @@ async function startSession(path: string, body?: unknown, keepRefresh = true): P
       response.status === 429 ? getRetryAfterSeconds(response) : 0,
     );
   }
-  if (!data?.access_token) throw new ApiError("The server answered, but not like the Fortline API. Check that VITE_API_URL points at the API service.");
+  if (!data?.access_token) throw new ApiError("The server answered, but not like the MARITERA API. Check that VITE_API_URL points at the API service.");
   localStorage.setItem(TOKEN_KEY, data.access_token);
   // The shared demo account is not remembered: when its short access token expires the sign-in screen returns.
   if (keepRefresh && data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
@@ -139,7 +139,7 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       return await send();
     } catch {
       // fetch() only throws when no HTTP response arrived at all (server restarting or asleep, offline, blocked).
-      throw new ApiError("Can't reach the Fortline server after several tries. Check your connection and try again.");
+      throw new ApiError("Can't reach the MARITERA server after several tries. Check your connection and try again.");
     }
   };
 

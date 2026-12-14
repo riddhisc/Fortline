@@ -5,11 +5,7 @@ import { getWakeState, subscribeWake } from "../wake";
 function Brand() {
   return (
     <div className="brand-lockup">
-      <span className="brand-mark"><span /></span>
-      <span>
-        <p className="text-lg font-semibold tracking-tight">Fortline</p>
-        <p className="text-[10px] uppercase tracking-[0.2em] text-muted">Logistics intelligence</p>
-      </span>
+      <img className="maritera-logo" src="/brand/maritera-logo.svg" alt="MARITERA" />
     </div>
   );
 }
@@ -73,7 +69,7 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
   }
 
   return (
-    <div className="fortline-shell min-h-screen lg:grid lg:grid-cols-[1.05fr_.95fr]">
+    <div className="fortline-shell maritera-shell min-h-screen lg:grid lg:grid-cols-[1.05fr_.95fr]">
       <aside className="signal-grid relative hidden flex-col justify-between overflow-hidden bg-panel p-12 lg:flex">
         <Brand />
         <div className="relative z-10 max-w-xl">
@@ -97,7 +93,7 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
         <div className="w-full max-w-sm">
           <div className="mb-8 lg:hidden"><Brand /></div>
           <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
-          <p className="mt-1 text-sm text-muted">Sign in to your Fortline workspace.</p>
+          <p className="mt-1 text-sm text-muted">Sign in to your MARITERA workspace.</p>
 
           <form onSubmit={submit} className="mt-7" aria-label="Sign in">
             <label htmlFor="signin-email" className="block text-xs font-semibold text-muted">Email</label>
@@ -114,7 +110,7 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
             {error && <p className="mt-4 rounded-md bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{error}</p>}
             {retrySeconds > 0 && <p className="mt-2 text-sm text-muted" role="status">Try again in {retrySeconds}s.</p>}
 
-            <button type="submit" disabled={busy !== "" || retrySeconds > 0} className="mt-6 w-full rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+            <button type="submit" disabled={busy !== "" || retrySeconds > 0} className="mt-6 w-full rounded-lg bg-accent-solid px-3 py-2.5 text-sm font-semibold text-on-accent disabled:opacity-60">
               {busy === "signin" ? "Signing in…" : "Sign in"}
             </button>
           </form>

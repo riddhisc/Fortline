@@ -69,7 +69,7 @@ export function ApprovalsPage() {
       ) : (
         <div className="mt-4 grid gap-4 lg:grid-cols-[0.8fr_1.2fr]">
           <div className="space-y-2">
-            {pending.length === 0 && <p className="text-sm text-muted">No drafts are waiting. Ask Fortline a question, then choose Draft email.</p>}
+            {pending.length === 0 && <p className="text-sm text-muted">No drafts are waiting. Ask MARITERA a question, then choose Draft email.</p>}
             {pending.map((action) => (
               <button key={action.id} className="block w-full rounded-lg border border-ink/10 bg-surface px-3 py-2 text-left" onClick={() => open(action)} type="button">
                 <span className="text-xs font-semibold uppercase text-info">{action.action_type}</span>
@@ -90,7 +90,7 @@ export function ApprovalsPage() {
                 <textarea id="body" className="mt-1 h-64 w-full rounded-md border px-2 py-1 text-sm" value={body} onChange={(event) => setBody(event.target.value)} />
                 <div className="mt-3 flex justify-end gap-2">
                   <button className="rounded-md border px-3 py-1.5 text-sm" type="button" onClick={() => reject.mutate()}>Reject</button>
-                  <button className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white disabled:opacity-50" type="button" disabled={!subject.trim() || !body.trim()} onClick={() => setConfirm(true)}>Approve</button>
+                  <button className="rounded-md bg-accent-solid px-3 py-1.5 text-sm font-semibold text-on-accent disabled:opacity-50" type="button" disabled={!subject.trim() || !body.trim()} onClick={() => setConfirm(true)}>Approve</button>
                 </div>
               </>
             ) : (
@@ -106,7 +106,7 @@ export function ApprovalsPage() {
             <p className="mt-2 text-sm text-fg/80">This simulates sending. No email leaves the system.</p>
             <div className="mt-4 flex justify-end gap-2">
               <button className="rounded-md border px-3 py-1.5 text-sm" type="button" onClick={() => setConfirm(false)}>Cancel</button>
-              <button className="rounded-md bg-indigo-600 px-3 py-1.5 text-sm font-semibold text-white" type="button" onClick={() => approve.mutate()}>Confirm</button>
+              <button className="rounded-md bg-accent-solid px-3 py-1.5 text-sm font-semibold text-on-accent" type="button" onClick={() => approve.mutate()}>Confirm</button>
             </div>
           </div>
         </div>

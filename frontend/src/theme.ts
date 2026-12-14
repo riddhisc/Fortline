@@ -1,7 +1,7 @@
 import { useSyncExternalStore } from "react";
 
 export type Theme = "light" | "dark";
-const KEY = "fortline-theme";
+const KEY = "maritera-theme";
 const listeners = new Set<() => void>();
 
 function read(): Theme {

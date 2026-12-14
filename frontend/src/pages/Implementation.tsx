@@ -73,7 +73,7 @@ export function ImplementationPage() {
       </p>
       <ol className="mt-4 flex flex-wrap gap-2 text-xs font-semibold uppercase tracking-wide text-muted">
         {["Upload", "Map columns", "Validate", "Report"].map((label, index) => (
-          <li key={label} className={`rounded-full px-3 py-1 ${step === index + 1 ? "bg-indigo-600 text-white" : "bg-surface ring-1 ring-ink/10"}`}>
+          <li key={label} className={`rounded-full px-3 py-1 ${step === index + 1 ? "bg-accent-solid text-on-accent" : "bg-surface ring-1 ring-ink/10"}`}>
             {index + 1}. {label}
           </li>
         ))}
@@ -108,7 +108,7 @@ export function ImplementationPage() {
             ))}
           </div>
           <button
-            className="mt-4 rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white"
+            className="mt-4 rounded-md bg-accent-solid px-3 py-2 text-sm font-semibold text-on-accent"
             type="button"
             onClick={() => {
               setStep(3);

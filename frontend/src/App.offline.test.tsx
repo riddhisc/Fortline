@@ -23,7 +23,7 @@ describe("Resilience UX: API offline state", () => {
 
     const offlineAlert = await screen.findByRole("status");
     expect(offlineAlert).toBeTruthy();
-    expect(offlineAlert.textContent).toContain("Fortline API is offline");
+    expect(offlineAlert.textContent).toContain("MARITERA API is offline");
     expect(offlineAlert.textContent).toContain("scripts/dev.ps1");
     expect(screen.getByRole("button", { name: /retry now/i })).toBeTruthy();
   });

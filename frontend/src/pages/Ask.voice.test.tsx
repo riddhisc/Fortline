@@ -4,7 +4,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AskPage } from "./Ask";
 import { api } from "../api";
 
-describe("Ask Fortline voice panel", () => {
+describe("Ask MARITERA voice panel", () => {
   afterEach(() => cleanup());
   it("renders browser speech controls and an editable transcript", async () => {
     vi.spyOn(api, "knownPortlineJobs").mockResolvedValue([{ job_ref: "JOB-2026-000186", container_no: null }]);

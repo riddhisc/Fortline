@@ -19,7 +19,7 @@ import { DocumentsPage } from "./pages/Documents";
 
 const links = [
   ["/", "Overview", LayoutDashboard],
-  ["/ask", "Ask Fortline", Bot],
+  ["/ask", "Ask MARITERA", Bot],
   ["/exceptions", "Exception desk", AlertTriangle],
   ["/approvals", "Approvals", ShieldCheck],
   ["/documents", "Documents", FileText],
@@ -58,14 +58,10 @@ export function App() {
   if (authRequired) return <LoginPage onSuccess={afterLogin} />;
 
   return (
-    <div className="fortline-shell flex min-h-screen">
+    <div className="fortline-shell maritera-shell flex min-h-screen">
       <aside className="fortline-sidebar hidden w-64 shrink-0 flex-col p-5 text-fg/90 md:flex">
         <div className="brand-lockup px-2">
-          <span className="brand-mark"><span /></span>
-          <span>
-            <p className="text-lg font-semibold tracking-tight text-fg">Fortline</p>
-            <p className="text-[10px] uppercase tracking-[0.2em] text-muted">Logistics intelligence</p>
-          </span>
+          <img className="maritera-logo maritera-logo-dark" src="/brand/maritera-logo-dark.svg" alt="MARITERA" />
         </div>
         <div className="mt-10 px-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">Workspace</div>
         <nav className="mt-3 flex flex-col gap-1" aria-label="Primary">
@@ -113,7 +109,7 @@ export function App() {
               className="mb-4 flex flex-col gap-3 rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn md:flex-row md:items-center md:justify-between"
             >
               <div>
-                <p className="font-semibold text-fg">{import.meta.env.DEV ? "Fortline API is offline" : "Waking up the Fortline server…"}</p>
+                <p className="font-semibold text-fg">{import.meta.env.DEV ? "MARITERA API is offline" : "Waking up the MARITERA server…"}</p>
                 {import.meta.env.DEV ? (
                   <p className="mt-1 text-xs text-warn/90">
                     The web app cannot reach <code className="rounded bg-ink/10 px-1 py-0.5">/health</code>. Start the local stack with{" "}

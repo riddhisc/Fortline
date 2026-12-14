@@ -5,61 +5,61 @@
 /* ---------- Theme tokens: light is the default, dark via [data-theme="dark"] ---------- */
 :root {
   color-scheme: light;
-  --ink: 15 40 35;            /* "ink": dark in light theme, white in dark theme; used for borders / subtle fills */
-  --fg: 15 31 28;
-  --muted: 84 106 101;
-  --accent: 14 122 70;        /* green used for text / icons */
-  --accent-solid: 22 143 84;  /* green used as a button background */
-  --on-accent: 255 255 255;
+  --ink: 15 23 42;
+  --fg: 15 23 42;
+  --muted: 100 116 139;
+  --accent: 14 197 166;
+  --accent-solid: 14 197 166;
+  --on-accent: 11 35 65;
   --danger: 185 28 28;
-  --warn: 146 64 14;
-  --ok: 4 120 87;
-  --info: 55 48 163;
-  --bg: #f3f7f5;
+  --warn: 180 83 9;
+  --ok: 5 150 105;
+  --info: 37 99 235;
+  --bg: #f1f5f9;
   --surface: #ffffff;
   --pop: #ffffff;
-  --panel: #e8f5ed;
-  --sidebar-bg: rgba(255,255,255,.92);
-  --topbar-bg: rgba(243,247,245,.82);
-  --shell-glow: #d3efe0;
-  --hero-bg: linear-gradient(135deg, #dff3e8, #f7fbf9);
+  --panel: #0b2341;
+  --sidebar-bg: #0b2341;
+  --topbar-bg: rgba(255,255,255,.88);
+  --shell-glow: #a7f3e0;
+  --hero-bg: linear-gradient(135deg, #e6fffa, #ffffff 72%);
   --card-bg: #ffffff;
-  --card-shadow: 0 1px 2px rgba(15,40,35,.05), 0 4px 14px rgba(15,40,35,.04);
+  --card-shadow: 0 1px 2px rgba(11,35,65,.05), 0 8px 24px rgba(11,35,65,.05);
   --terminal-bg: rgba(255,255,255,.72);
-  --terminal-text: #3d524e;
-  --board-bg: radial-gradient(circle at 18% 70%, rgba(22,143,84,.16), transparent 20%), linear-gradient(155deg, #e4f4ea, #f6fbf8);
-  --grid-line: rgba(14,122,70,.10);
-  --node-text: #2f4541;
-  --focus: #0e7a46;
+  --terminal-text: #334155;
+  --board-bg: radial-gradient(circle at 18% 70%, rgba(14,197,166,.18), transparent 20%), linear-gradient(155deg, #e6fffa, #f8fafc);
+  --grid-line: rgba(14,197,166,.14);
+  --node-text: #334155;
+  --focus: #0ec5a6;
 }
 html[data-theme="dark"] {
   color-scheme: dark;
   --ink: 255 255 255;
   --fg: 232 239 237;
-  --muted: 143 165 161;
-  --accent: 93 230 143;
-  --accent-solid: 93 230 143;
-  --on-accent: 10 24 23;
+  --muted: 148 163 184;
+  --accent: 14 197 166;
+  --accent-solid: 14 197 166;
+  --on-accent: 11 35 65;
   --danger: 252 165 165;
   --warn: 253 230 138;
   --ok: 110 231 183;
   --info: 199 210 254;
-  --bg: #08100f;
+  --bg: #071a2f;
   --surface: rgba(255,255,255,.04);
-  --pop: #0d1b19;
-  --panel: #102b27;
-  --sidebar-bg: rgba(7,17,16,.88);
-  --topbar-bg: rgba(8,16,15,.72);
-  --shell-glow: #123936;
-  --hero-bg: linear-gradient(135deg, rgba(20,62,58,.9), rgba(9,24,22,.98));
+  --pop: #0b2341;
+  --panel: #0b2341;
+  --sidebar-bg: #06172a;
+  --topbar-bg: rgba(7,26,47,.82);
+  --shell-glow: #064e56;
+  --hero-bg: linear-gradient(135deg, rgba(11,35,65,.96), rgba(5,23,42,.98));
   --card-bg: linear-gradient(180deg, rgba(255,255,255,.055), rgba(255,255,255,.018));
   --card-shadow: none;
   --terminal-bg: rgba(5,15,14,.42);
-  --terminal-text: #aac5be;
-  --board-bg: radial-gradient(circle at 18% 70%, rgba(93,230,143,.14), transparent 20%), linear-gradient(155deg, rgba(17,55,50,.7), rgba(4,15,14,.8));
-  --grid-line: rgba(93,230,143,.09);
-  --node-text: #b9cfca;
-  --focus: #5de68f;
+  --terminal-text: #cbd5e1;
+  --board-bg: radial-gradient(circle at 18% 70%, rgba(14,197,166,.18), transparent 20%), linear-gradient(155deg, rgba(11,35,65,.8), rgba(4,15,30,.9));
+  --grid-line: rgba(14,197,166,.12);
+  --node-text: #cbd5e1;
+  --focus: #0ec5a6;
 }
 
 *, ::before, ::after { border-color: rgb(var(--ink) / .1); }
@@ -101,10 +101,12 @@ textarea:focus-visible {
 }
 
 .fortline-shell { background: radial-gradient(900px 520px at 76% -8%, var(--shell-glow) 0%, transparent 64%), var(--bg); }
-.fortline-sidebar { background: var(--sidebar-bg); border-right: 1px solid rgb(var(--ink) / .1); }
+.fortline-sidebar { background: var(--sidebar-bg); border-right: 1px solid rgba(167,243,224,.16); --fg: 255 255 255; --muted: 167 243 224; --ink: 255 255 255; }
 .fortline-topbar { position: relative; z-index: 40; min-height: 66px; background: var(--topbar-bg); border-bottom: 1px solid rgb(var(--ink) / .1); backdrop-filter: blur(16px); }
 .fortline-main { min-height: calc(100vh - 66px); }
 .brand-lockup { display: flex; align-items: center; gap: 11px; }
+.maritera-logo { display: block; width: min(190px, 100%); height: auto; }
+.maritera-logo-dark { width: 184px; }
 .brand-mark { position: relative; display: inline-block; width: 28px; height: 28px; border: 1px solid rgb(var(--accent) / .75); border-radius: 8px; transform: rotate(45deg); }
 .brand-mark::before, .brand-mark::after, .brand-mark span { content: ""; position: absolute; background: rgb(var(--accent)); }
 .brand-mark::before { width: 1px; height: 22px; left: 13px; top: 2px; }
@@ -128,7 +130,7 @@ textarea:focus-visible {
 .fortline-terminal b { color: rgb(var(--accent)); font-weight: 500; }
 .signal-card { border: 1px solid rgb(var(--ink) / .1); border-radius: 18px; background: var(--card-bg); box-shadow: var(--card-shadow); }
 .signal-card:hover { border-color: rgb(var(--accent) / .35); }
-.signal-grid { background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size: 26px 26px; }
+.signal-grid { background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size: 26px 26px; --fg: 255 255 255; --muted: 167 243 224; --ink: 255 255 255; }
 .fortline-light { color: rgb(var(--fg)); }
 .fortline-muted { color: rgb(var(--muted)); }
 .route-visual { overflow: hidden; }

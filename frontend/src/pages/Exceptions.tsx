@@ -27,7 +27,7 @@ export function ExceptionsPage() {
   return (
     <div>
       <h1 className="text-2xl font-semibold">Exceptions</h1>
-      <p className="mt-1 text-sm text-muted">Shipment issues found by Fortline’s rules, most severe first. Select one to see the evidence.</p>
+      <p className="mt-1 text-sm text-muted">Shipment issues found by MARITERA’s rules, most severe first. Select one to see the evidence.</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <select className="rounded-md border bg-surface px-2 py-1 text-sm" value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Status">
           <option value="open">Open</option><option value="investigating">Investigating</option><option value="pending_info">Pending info</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option>
@@ -44,7 +44,7 @@ export function ExceptionsPage() {
       </div>
       {query.isLoading && <p className="mt-6 text-sm text-muted">Loading exceptions…</p>}
       {query.isError && <p className="mt-6 text-sm text-danger">{(query.error as Error).message}</p>}
-      {query.data && rows.length === 0 && <p className="mt-6 text-sm text-muted">No open exceptions. Load demo data on Ask Fortline, then come back.</p>}
+      {query.data && rows.length === 0 && <p className="mt-6 text-sm text-muted">No open exceptions. Load demo data on Ask MARITERA, then come back.</p>}
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
         <div className="overflow-auto rounded-xl border border-ink/10 bg-surface">
           <table className="w-full text-left text-sm">
@@ -77,11 +77,11 @@ export function ExceptionsPage() {
               <h2 className="mt-1 text-lg font-semibold">{selected.rule_code}</h2>
               <p className="text-sm text-muted">{selected.carrier} · {selected.destination_port}</p>
               <div className="mt-3 flex gap-2">
-                <button className="rounded bg-indigo-600 px-2 py-1 text-xs font-semibold text-white" onClick={() => update.mutate("investigating")}>Investigate</button>
+                <button className="rounded bg-accent-solid px-2 py-1 text-xs font-semibold text-on-accent" onClick={() => update.mutate("investigating")}>Investigate</button>
                 <button className="rounded border px-2 py-1 text-xs" onClick={() => update.mutate("resolved")}>Resolve</button>
                 <button className="rounded border px-2 py-1 text-xs" onClick={() => update.mutate("dismissed")}>Dismiss</button>
               </div>
-              <div className="mt-3 grid gap-2 sm:grid-cols-2"><Evidence title="Fortline evidence" value={selected.evidence?.fortline} /><Evidence title="Portline evidence" value={selected.evidence?.portline} /></div><p className="mt-2 text-xs text-muted">Road and truck data comes from Portline. To act on it (assign a truck, update a delivery), <PortlineLink>open Portline</PortlineLink>.</p><PickupRequestBox row={selected} />
+              <div className="mt-3 grid gap-2 sm:grid-cols-2"><Evidence title="MARITERA evidence" value={selected.evidence?.fortline} /><Evidence title="Portline evidence" value={selected.evidence?.portline} /></div><p className="mt-2 text-xs text-muted">Road and truck data comes from Portline. To act on it (assign a truck, update a delivery), <PortlineLink>open Portline</PortlineLink>.</p><PickupRequestBox row={selected} />
               <pre className="mt-3 max-h-48 overflow-auto rounded-md bg-slate-950 p-3 text-xs text-slate-100">{JSON.stringify(selected.evidence, null, 2)}</pre>
               <div className="mt-3 border-t pt-3">
                 <p className="text-xs font-semibold uppercase text-muted">Timeline</p>

@@ -16,7 +16,7 @@ export function DashboardPage() {
       <section className="fortline-hero p-6 md:p-10">
         <div className="relative z-10 grid gap-10 lg:grid-cols-[1.15fr_.85fr] lg:items-end">
           <div>
-            <div className="fortline-kicker flex items-center gap-2"><span className="status-dot" /> Fortline operations / live workspace</div>
+            <div className="fortline-kicker flex items-center gap-2"><span className="status-dot" /> MARITERA operations / live workspace</div>
             <h1 className="fortline-display mt-6 max-w-3xl text-fg">Keep every shipment<br /><em>in motion.</em></h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-fg/80 md:text-lg">One operating view for import, export, documents, and the signals that move cargo from port to customer.</p>
             <div className="mt-8 flex flex-wrap gap-3">
@@ -37,7 +37,7 @@ export function DashboardPage() {
       </section>
 
       <section className="route-story mt-5 grid gap-4 md:grid-cols-[1.1fr_.9fr]">
-        <div className="signal-card p-5 md:p-7"><p className="fortline-kicker">The movement layer</p><h2 className="mt-3 max-w-xl text-2xl font-semibold tracking-tight text-fg md:text-3xl">From origin port to final mile, see the journey as it happens.</h2><p className="mt-4 max-w-2xl text-sm leading-6 text-muted">Fortline brings shipments, vessels, carriers, paperwork, and exceptions into one moving picture—so your team can act before a delay becomes a customer problem.</p></div>
+          <div className="signal-card p-5 md:p-7"><p className="fortline-kicker">The orchestration layer</p><h2 className="mt-3 max-w-xl text-2xl font-semibold tracking-tight text-fg md:text-3xl">From origin port to final mile, see the journey as it happens.</h2><p className="mt-4 max-w-2xl text-sm leading-6 text-muted">MARITERA brings shipments, vessels, carriers, paperwork, and exceptions into one moving picture—so your team can act before a delay becomes a customer problem.</p></div>
         <div className="signal-card grid grid-cols-3 divide-x divide-ink/[.08] p-5"><div className="pr-3"><p className="text-2xl font-semibold text-accent">01</p><p className="mt-2 text-xs leading-5 text-muted">Origin &amp; booking</p></div><div className="px-3"><p className="text-2xl font-semibold text-accent">02</p><p className="mt-2 text-xs leading-5 text-muted">In transit</p></div><div className="pl-3"><p className="text-2xl font-semibold text-accent">03</p><p className="mt-2 text-xs leading-5 text-muted">Delivered</p></div></div>
       </section>
 
@@ -63,7 +63,7 @@ export function DashboardPage() {
           </section>
         </div>
         <section className="signal-card mt-5 p-5 md:p-6">
-          <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="fortline-kicker">Activity feed</p><h2 className="mt-2 text-xl font-semibold tracking-tight text-fg">Recent movement</h2></div><Link to="/ask" className="inline-flex items-center gap-1 text-xs font-semibold text-accent">Ask Fortline <MoveRight size={14} /></Link></div>
+          <div className="flex flex-wrap items-end justify-between gap-3"><div><p className="fortline-kicker">Activity feed</p><h2 className="mt-2 text-xl font-semibold tracking-tight text-fg">Recent movement</h2></div><Link to="/ask" className="inline-flex items-center gap-1 text-xs font-semibold text-accent">Ask MARITERA <MoveRight size={14} /></Link></div>
           <div className="mt-4 grid gap-1 md:grid-cols-3">{data.recent_activity.map((row) => <div key={`${row.timestamp}-${row.event_type}`} className="rounded-xl border border-ink/[.07] px-3 py-3"><div className="flex items-center gap-2 text-xs text-fg"><span className="h-1.5 w-1.5 rounded-full bg-accent-solid" />{row.event_type}</div><p className="mt-2 text-[11px] text-muted">{row.actor} · {new Date(row.timestamp).toLocaleString()}</p></div>)}{data.recent_activity.length === 0 && <p className="text-sm text-muted">No activity yet.</p>}</div>
         </section>
       </>}

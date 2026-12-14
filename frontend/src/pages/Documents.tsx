@@ -47,11 +47,11 @@ export function DocumentsPage() {
 
   return <div>
     <h1 className="text-2xl font-semibold">Documents</h1>
-    <p className="mt-1 text-sm text-muted">Upload shipment documents such as invoices and bills of lading. Fortline reads the text and keeps it with the shipment.</p>
+    <p className="mt-1 text-sm text-muted">Upload shipment documents such as invoices and bills of lading. MARITERA reads the text and keeps it with the shipment.</p>
     <div className="mt-4 rounded-xl border border-ink/10 bg-surface p-4">
       <div className="flex flex-wrap items-center gap-3">
         <input type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" onChange={(event) => setFile(event.target.files?.[0] || null)} aria-label="Document file" />
-        <button className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={!file || upload.isPending} onClick={() => upload.mutate()}>{upload.isPending ? "Uploading…" : "Upload document"}</button>
+        <button className="rounded-md bg-accent-solid px-3 py-2 text-sm font-semibold text-on-accent disabled:opacity-50" disabled={!file || upload.isPending} onClick={() => upload.mutate()}>{upload.isPending ? "Uploading…" : "Upload document"}</button>
         {file && <span className="text-xs text-muted">{file.name}</span>}
       </div>
       {upload.isError && <p className="mt-2 text-sm text-danger">{(upload.error as Error).message}</p>}
@@ -73,7 +73,7 @@ export function DocumentsPage() {
         </tbody></table>
       </div>
       <div className="rounded-xl border border-ink/10 bg-surface p-4">
-        {!selected && <p className="text-sm text-muted">Select a document to see it and the text Fortline read from it.</p>}
+        {!selected && <p className="text-sm text-muted">Select a document to see it and the text MARITERA read from it.</p>}
         {selected && <>
           <div className="flex items-start justify-between gap-3"><div><h2 className="font-semibold">{selected.original_filename}</h2><p className="text-xs text-muted">{selected.status_message}</p></div>{selected.status === "failed" && <button className="rounded-md border px-2 py-1 text-xs" onClick={() => { retry.mutate(selected.id); void refreshSelected(); }}>Retry</button>}</div>
           <div className="mt-3 flex items-center gap-1 text-xs">{["uploaded", "processing", "parsed"].map((stage, index) => <span key={stage} className={`rounded px-2 py-1 ${selected.status === stage || (selected.status === "parsed" && index < 2) ? "bg-info/15 text-info" : "bg-ink/10 text-muted"}`}>{stage === "processing" ? "parsing / OCR" : stage}{index < 2 && " →"}</span>)}{selected.status === "failed" && <span className="rounded bg-danger/15 px-2 py-1 text-danger">failed</span>}</div>

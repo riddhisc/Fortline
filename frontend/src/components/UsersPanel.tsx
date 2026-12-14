@@ -28,7 +28,7 @@ export function UsersPanel() {
   return (
     <section className="mt-4 rounded-xl border border-ink/10 bg-surface p-4 text-sm" aria-label="Users">
       <h2 className="font-semibold">Users</h2>
-      <p className="mt-0.5 text-xs text-muted">People who can sign in to Fortline. Roles: viewer (read-only), analyst (works exceptions), admin (manages users).</p>
+      <p className="mt-0.5 text-xs text-muted">People who can sign in to MARITERA. Roles: viewer (read-only), analyst (works exceptions), admin (manages users).</p>
       <ul className="mt-3 divide-y divide-ink/10">
         {(users.data || []).map((u) => (
           <li key={u.id} className="flex items-center justify-between py-1.5">
@@ -52,7 +52,7 @@ export function UsersPanel() {
         <select className="rounded-md border px-2 py-1" aria-label="New user role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
           {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
         </select>
-        <button className="rounded-md bg-indigo-600 px-3 py-2 font-semibold text-white sm:col-span-2" type="submit" disabled={create.isPending}>
+        <button className="rounded-md bg-accent-solid px-3 py-2 font-semibold text-on-accent sm:col-span-2" type="submit" disabled={create.isPending}>
           {create.isPending ? "Adding…" : "Add user"}
         </button>
       </form>
