@@ -1,4 +1,4 @@
-# NEXUS AI
+# MARITERA
 
 An investigation assistant for import and export teams. The story is implementation work for a logistics customer: connect a flaky carrier feed, adapt the rules to their tolerances, and load the files they already have. The AI sits underneath that, and it only writes from evidence the code has already fetched.
 
@@ -22,7 +22,7 @@ Three smaller pieces make this look like a forward-deployed engagement rather th
 
 NEXUS loads messy CSVs (and invoice/packing-list PDFs), runs eight deterministic rules, and answers questions by calling eight read-only tools. Confirmed claims cite rows such as `step1:row0`. Anything the rows do not prove is labeled a hypothesis. Draft emails stay pending until a person approves them. Approval simulates the send. It does not leave the system.
 
-Screens: Dashboard, Ask NEXUS, Exceptions, Approvals, Implementation, Integration (with Break it), Settings (with impact preview), and Intake.
+Screens: Dashboard, Ask MARITERA, Exceptions, Approvals, Implementation, Integration (with Break it), Settings (with impact preview), and Intake.
 
 ## How it works
 
@@ -101,7 +101,7 @@ Open http://localhost:5173. The API key sent by the demo UI is `nexus-demo-key`.
 
 If port 8000 is already taken, start the API with `--port 8010` and set `VITE_API_PROXY=http://127.0.0.1:8010` before `npm run dev`.
 
-On Ask NEXUS, choose **Load demo data**. Then ask why Mundra was delayed. Open a confirmed claim to see the rows. Draft the email, edit a line, and approve it. The dialog says the send is simulated.
+On Ask MARITERA, choose **Load demo data**. Then ask why Mundra was delayed. Open a confirmed claim to see the rows. Draft the email, edit a line, and approve it. The dialog says the send is simulated.
 
 Postgres, when you want the same engine as production:
 
@@ -177,13 +177,13 @@ secret environment values.
 
 Current local verification (2026-12-14): full backend `135 passed, 1 warning in 125.34s`; frontend Vitest `11 passed` and `npm run build` passed. Historical Linux-container deployment evidence is recorded in `docs/CODEX_FINAL_REPORT.md`. A rebuilt Docker image migrated a fresh SQLite database, listened on `0.0.0.0:8099` from `PORT=8099`, returned `/health` HTTP 200 with `document_worker.status=running`, and logged exactly one in-process document worker and one Portline worker.
 
-### How Fortline and Portline fit together
+### How MARITERA and Portline fit together
 
 Fortline is the shipment intelligence and exception workspace. Portline is the operational road/fleet system. Fortline receives real Portline job and truck events through the signed webhook, projects them into `portline_jobs`, `legs`, and `road_leg_snapshot`, and sends validated outbound events through its transactional outbox. In the combined Docker stack, job creation, truck assignment, ETA/event delivery, signatures, and outbox delivery use the running Portline API. Customs clearance, vessel positions, document contents, and the deterministic Sahyadri evidence records are simulated demo inputs; they are not claims of live carrier, customs, or AIS connectivity.
 
 Outbound events are emitted as follows:
 
-| Fortline action | Outbound event |
+| MARITERA action | Outbound event |
 |---|---|
 | Customs cleared | `shipment.customs_cleared` |
 | Container released | `container.released` |
@@ -294,7 +294,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\verify.ps1 -SkipBrowser
 
 Honest limitations: the stack is a development/demo deployment, not a production SLA. It uses local Docker volumes, a single API process per service, seeded deterministic evidence, and configured shared secrets. External customs, carrier, vessel/AIS, email, and identity-provider integrations are not live. Provider free-tier quotas, sleep policies, bandwidth limits, and regional availability vary over time; validate the current provider terms before deploying.
 
-### Ask Fortline voice mode
+### Ask MARITERA voice mode
 
 Ask Fortline voice mode is browser-native Web Speech API speech recognition and synthesis in `en-IN`. It has push-to-talk, an editable transcript, a typed fallback, read-back confirmation for speech-derived job IDs, explicit ambiguity/no-match handling, and a Stop speaking control. It reuses the existing read-only journey, road-leg, and exception tools; it does not add an LLM, paid speech provider, API key, or write tool.
 

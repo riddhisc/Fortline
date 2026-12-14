@@ -1,6 +1,6 @@
 services:
   - type: web
-    name: fortline-api
+    name: maritera-api
     runtime: docker
     plan: free
     rootDir: .
@@ -29,11 +29,13 @@ services:
       - key: RUN_WORKERS_IN_PROCESS
         value: "true"
       - key: DOCUMENT_STORAGE_PATH
-        value: /tmp/fortline-documents
+        sync: false
       - key: DEMO_MODE
-        value: "true"
+        value: "false"
+      - key: ENABLE_SIMULATOR
+        value: "false"
       - key: DEMO_LOGIN_ENABLED
-        value: "true"
+        value: "false"
       - key: LLM_PROVIDER
         value: fake
       - key: GATEKEEPER_URL
@@ -57,7 +59,7 @@ services:
       - key: OUTBOX_MAX_ATTEMPTS
         value: "20"
   - type: web
-    name: fortline-web
+    name: maritera-web
     runtime: static
     rootDir: .
     buildCommand: cd frontend && npm ci && npm run build

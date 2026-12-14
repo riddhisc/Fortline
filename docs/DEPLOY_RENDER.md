@@ -1,4 +1,4 @@
-# Deploy Fortline on Render Free + Neon
+# Deploy MARITERA on Render Free + Neon
 
 This guide deploys the Fortline repository only. It uses one Render Free Docker web service for the API, one Render static site for the frontend, and a Neon Postgres database. It does not require an LLM key or a new paid service. Existing Portline integration credentials are required only if Portline connectivity is enabled.
 
@@ -56,12 +56,12 @@ Set these in the Render API service. Values marked secret must be entered in Ren
 | `BOOTSTRAP_VIEWER_PASSWORD` | unique random password | Yes |
 | `CORS_ORIGINS` | `https://<your-static-site>.onrender.com` | No |
 | `RUN_WORKERS_IN_PROCESS` | `true` | No |
-| `DOCUMENT_STORAGE_PATH` | `/tmp/fortline-documents` | No |
+| `DOCUMENT_STORAGE_PATH` | `/var/lib/maritera-documents` (must be persistent) | No |
 | `DEMO_MODE` | `false` | No |
 | `LLM_PROVIDER` | `fake` | No |
 | `LLM_API_KEY` | blank when using `fake` | Yes |
 | `LLM_MODEL` | provider model name | No |
-| `APP_NAME` | `NEXUS AI` (checked-in default) | No |
+| `APP_NAME` | `MARITERA` (checked-in default) | No |
 | `FORTLINE_PUBLIC_URL` | `https://<your-api-service>.onrender.com` | No |
 | `ENABLE_SIMULATOR` | `false` | No |
 | `ENABLE_PORTLINE_WORKER` | `false` when `RUN_WORKERS_IN_PROCESS=true` | No |
@@ -93,7 +93,7 @@ Do not put API keys, JWT secrets, database passwords, or Portline secrets in sta
 
 ## Documents and free-tier behavior
 
-Uploaded documents currently use `LocalStorage`, configured here as `/tmp/fortline-documents`. Render free instances have ephemeral local disk: files can disappear after sleep/restart/redeploy. The database metadata remains, and the API will show `file_missing` rather than silently inventing document content. Use this deployment for demo/testing storage only; durable document storage requires a future object-storage/database-backed implementation.
+Uploaded documents currently use `LocalStorage`, the only storage implementation in this repository. Render free instances have ephemeral local disk, so a production deployment must not use `/tmp` or another ephemeral path. The API now refuses to start in `APP_ENV=production` when `DOCUMENT_STORAGE_PATH` is `/tmp/*`; the database metadata would otherwise remain while files disappear and the API reports `file_missing`. A persistent object-storage or database-backed provider is still required before release.
 
 Free services can sleep after inactivity and take about a minute to wake. The health check, migration retry, 30-second Portline timeout, in-process workers, and 180-second outbox retry window are designed for that behavior. They do not create an SLA or remove provider-specific runtime, storage, egress, or quota limits.
 

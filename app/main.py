@@ -40,14 +40,14 @@ def init_db() -> None:
             session.add(User(
                 email=settings.bootstrap_admin_email.lower(),
                 password_hash=hash_password(settings.bootstrap_admin_password),
-                full_name="NEXUS Administrator",
+                full_name="MARITERA Administrator",
                 role="admin",
             ))
         if session.scalar(select(User).where(User.email == settings.bootstrap_viewer_email.lower())) is None:
             session.add(User(
                 email=settings.bootstrap_viewer_email.lower(),
                 password_hash=hash_password(settings.bootstrap_viewer_password),
-                full_name="Fortline Viewer",
+                full_name="MARITERA Viewer",
                 role="viewer",
             ))
         session.commit()
@@ -184,7 +184,7 @@ async def lifespan(_app: FastAPI):
                 worker_task.cancel()
 
 
-app = FastAPI(title="NEXUS AI", version="0.1.0", lifespan=lifespan,
+app = FastAPI(title="MARITERA", version="0.1.0", lifespan=lifespan,
               docs_url=None, redoc_url=None, openapi_url=None)
 settings = get_settings()
 app.add_middleware(
@@ -223,7 +223,7 @@ async def app_error_handler(_request: Request, exc: AppError) -> JSONResponse:
 @app.get("/", include_in_schema=False)
 def root() -> dict:
     # Public on purpose: opening the API URL in a browser should say what it is, not "Bearer token required".
-    return {"name": "Fortline API", "status": "ok", "health": "/health", "app_routes": "/api/v1 (sign-in required)"}
+    return {"name": "MARITERA API", "status": "ok", "health": "/health", "app_routes": "/api/v1 (sign-in required)"}
 
 
 @app.get("/health", include_in_schema=False)

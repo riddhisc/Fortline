@@ -8,9 +8,8 @@ import subprocess
 import sys
 import time
 
-
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s %(message)s")
-logger = logging.getLogger("fortline.start_api")
+logger = logging.getLogger("maritera.start_api")
 
 
 def migrate_with_retry(timeout_seconds: int = 60, retry_seconds: float = 2.0) -> None:
@@ -33,5 +32,5 @@ def migrate_with_retry(timeout_seconds: int = 60, retry_seconds: float = 2.0) ->
 if __name__ == "__main__":
     migrate_with_retry()
     port = os.environ.get("PORT", "8000")
-    logger.info("Starting Fortline API on 0.0.0.0:%s", port)
+    logger.info("Starting MARITERA API on 0.0.0.0:%s", port)
     os.execv(sys.executable, [sys.executable, "-m", "uvicorn", "app.main:app", "--host", "0.0.0.0", "--port", port])

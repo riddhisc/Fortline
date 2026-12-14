@@ -1,6 +1,6 @@
-# Fortline architecture
+# MARITERA architecture
 
-Fortline is the **ocean, customs, documents and exceptions** half of a two-system import/export demo.
+MARITERA is the **ocean, customs, documents and exceptions** half of a two-system import/export demo.
 Its partner, **Portline**, owns the road leg (trucks, drivers, jobs). The two systems exchange signed
 events about the same shipment, using a shared job reference such as `JOB-2026-000086`.
 
@@ -11,8 +11,8 @@ events about the same shipment, using a shared job reference such as `JOB-2026-0
 
 ```mermaid
 flowchart LR
-  user["Operator or reviewer"] --> web["Fortline web (React + Vite, static site)"]
-  web -->|"HTTPS + JWT"| api["Fortline API (FastAPI)"]
+  user["Operator or reviewer"] --> web["MARITERA web (React + Vite, static site)"]
+  web -->|"HTTPS + JWT"| api["MARITERA API (FastAPI)"]
   api --> db[("PostgreSQL (Neon)")]
   api --> workers["In-process workers"]
   workers --> db
@@ -58,7 +58,7 @@ invoice versus packing quantity, and duplicate invoice. When a rule fires it ope
 evidence and a **fingerprint**. A unique constraint on the active fingerprint stops the same problem being
 opened twice. Exceptions move from open to resolved, can be assigned, and keep an event history.
 
-## 6. Ask Fortline (assistant)
+## 6. Ask MARITERA (assistant)
 
 Operators can ask questions about shipments and draft emails. In this deployment the model provider is set to a
 built-in **fake provider** (`LLM_PROVIDER=fake`), so answers are scripted and no external AI service or key is needed.
@@ -106,7 +106,7 @@ sequenceDiagram
 ## 10. Known limits
 
 - Customs, FASTag and vessel positions are simulated.
-- Uploaded documents are lost when the free service restarts (database rows stay; the API reports `file_missing`).
+- Uploaded documents currently use local disk only. This is a release blocker for Render because free-instance disk is ephemeral; configure a persistent storage implementation before production use.
 - Only document text is extracted, not structured invoice fields.
 - The assistant uses scripted (fake) answers, not a live language model.
 - After an upload, the document list does not refresh on its own; reload to see the **parsed** status.

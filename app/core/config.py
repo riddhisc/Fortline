@@ -18,7 +18,7 @@ class Settings(BaseSettings):
     sync_backoff_seconds: float = 0.4
     sync_timeout_seconds: float = 1.0
     max_upload_bytes: int = 5_000_000
-    app_name: str = "NEXUS AI"
+    app_name: str = "MARITERA"
     jwt_secret_key: str = "change-me-in-development-secret-key-32"
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 30
@@ -81,6 +81,22 @@ class Settings(BaseSettings):
             invalid = [name for name, value in required.items() if not value or value.startswith(("change-me", "nexus-demo", "nexus-admin", "nexus-viewer"))]
             if invalid:
                 raise ValueError(f"Production secrets must be non-empty and non-default: {', '.join(invalid)}")
+            unsafe_flags = []
+            if self.demo_mode:
+                unsafe_flags.append("DEMO_MODE")
+            if self.enable_simulator:
+                unsafe_flags.append("ENABLE_SIMULATOR")
+            if self.demo_login_enabled:
+                unsafe_flags.append("DEMO_LOGIN_ENABLED")
+            if self.database_url.startswith("sqlite"):
+                unsafe_flags.append("DATABASE_URL(SQLite)")
+            if self.document_storage_path.replace("\\", "/").startswith("/tmp/"):
+                unsafe_flags.append("DOCUMENT_STORAGE_PATH(/tmp)")
+            if unsafe_flags:
+                raise ValueError(
+                    "Production cannot start with demo, simulator, SQLite, or ephemeral storage settings: "
+                    + ", ".join(unsafe_flags)
+                )
         return self
     outbox_poll_interval_seconds: float = 2.0
     poll_repair_interval_seconds: float = 60.0
