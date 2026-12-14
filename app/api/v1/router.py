@@ -9,7 +9,7 @@ from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
 from fastapi import APIRouter, Depends, File, Form, Query, UploadFile
-from fastapi.responses import FileResponse, PlainTextResponse, Response
+from fastapi.responses import PlainTextResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
@@ -1208,16 +1208,21 @@ def list_documents(
 
 
 @router.get("/documents/{document_id}/file")
-def document_file(document_id: UUID, session: Session = Depends(get_db), user: User = Depends(current_user)) -> FileResponse:
+def document_file(document_id: UUID, session: Session = Depends(get_db), user: User = Depends(current_user)) -> StreamingResponse:
     row = session.get(Document, document_id)
     if row is None:
         raise AppError("not_found", "Document not found.", status=404)
     _check_document_access(session, user, row)
-    path = get_storage().path(row.storage_key)
-    if not path.is_file():
+    storage = get_storage()
+    if not storage.exists(row.storage_key):
         raise AppError("file_missing", "Document file is missing from storage.", status=404)
-    return FileResponse(str(path), media_type=row.mime_type, filename=Path(row.original_filename).name,
-                        headers={"X-Content-Type-Options": "nosniff"})
+    try:
+        data = storage.read(row.storage_key)
+    except FileNotFoundError as exc:
+        raise AppError("file_missing", "Document file is missing from storage.", status=404) from exc
+    return StreamingResponse(iter([data]), media_type=row.mime_type,
+                             headers={"Content-Disposition": f'attachment; filename="{Path(row.original_filename).name}"',
+                                      "X-Content-Type-Options": "nosniff"})
 
 
 @router.get("/documents/{document_id}/pages/{page_no}")
@@ -1275,7 +1280,7 @@ def reprocess_document(document_id: UUID, session: Session = Depends(get_db), us
     if row is None:
         raise AppError("not_found", "Document not found.", status=404)
     _check_document_access(session, user, row)
-    if not get_storage().path(row.storage_key).is_file():
+    if not get_storage().exists(row.storage_key):
         raise AppError("file_missing", "Document file is missing from storage.", status=404)
     row.status = "uploaded"
     row.status_message = "Reprocessing queued."

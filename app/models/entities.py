@@ -616,3 +616,16 @@ class InboundEvent(Base):
     payload: Mapped[dict] = mapped_column(JsonType)
     status: Mapped[str] = mapped_column(String(24), default="processed")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
+
+
+class IntegrationCursor(Base):
+    """Durable progress for paginated partner reconciliation."""
+
+    __tablename__ = "integration_cursors"
+
+    name: Mapped[str] = mapped_column(String(80), primary_key=True)
+    watermark: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    query_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_cursor: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    poll_count: Mapped[int] = mapped_column(Integer, default=0)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

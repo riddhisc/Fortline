@@ -76,6 +76,15 @@ def document_worker_status() -> dict:
         session.close()
 
 
+def storage_status() -> dict:
+    try:
+        from app.storage.local import get_storage
+
+        return get_storage().health()
+    except Exception as exc:
+        return {"backend": get_settings().document_storage_backend, "status": "error", "message": str(exc)}
+
+
 def _run_outbox_once(session_factory, client) -> None:
     from app.services.portline_outbox import dispatch_outbox_events
 
@@ -228,7 +237,8 @@ def root() -> dict:
 
 @app.get("/health", include_in_schema=False)
 def public_health() -> dict:
-    return {"status": "ok", "document_worker": document_worker_status()}
+    storage = storage_status()
+    return {"status": "ok" if storage["status"] == "ok" else "degraded", "document_worker": document_worker_status(), "storage": storage}
 
 
 @app.get("/ready", include_in_schema=False)
@@ -239,6 +249,7 @@ def public_ready() -> dict:
 
         session.execute(text("select 1"))
         worker = document_worker_status()
-        return {"status": "ready", "database": "ok", "document_worker": worker}
+        storage = storage_status()
+        return {"status": "ready" if storage["status"] == "ok" else "not_ready", "database": "ok", "document_worker": worker, "storage": storage}
     finally:
         session.close()

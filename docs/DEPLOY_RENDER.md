@@ -56,7 +56,13 @@ Set these in the Render API service. Values marked secret must be entered in Ren
 | `BOOTSTRAP_VIEWER_PASSWORD` | unique random password | Yes |
 | `CORS_ORIGINS` | `https://<your-static-site>.onrender.com` | No |
 | `RUN_WORKERS_IN_PROCESS` | `true` | No |
-| `DOCUMENT_STORAGE_PATH` | `/var/lib/maritera-documents` (must be persistent) | No |
+| `DOCUMENT_STORAGE_BACKEND` | `s3` | No |
+| `DOCUMENT_STORAGE_BUCKET` | `maritera-documents-production` | Yes |
+| `DOCUMENT_STORAGE_ENDPOINT` | `https://<s3-compatible-endpoint>` | No |
+| `DOCUMENT_STORAGE_REGION` | provider region or `auto` | No |
+| `DOCUMENT_STORAGE_ACCESS_KEY` | provider access key | Yes |
+| `DOCUMENT_STORAGE_SECRET_KEY` | provider secret key | Yes |
+| `DOCUMENT_STORAGE_PATH` | unused with `s3`; local fallback only | No |
 | `DEMO_MODE` | `false` | No |
 | `LLM_PROVIDER` | `fake` | No |
 | `LLM_API_KEY` | blank when using `fake` | Yes |
@@ -93,7 +99,9 @@ Do not put API keys, JWT secrets, database passwords, or Portline secrets in sta
 
 ## Documents and free-tier behavior
 
-Uploaded documents currently use `LocalStorage`, the only storage implementation in this repository. Render free instances have ephemeral local disk, so a production deployment must not use `/tmp` or another ephemeral path. The API now refuses to start in `APP_ENV=production` when `DOCUMENT_STORAGE_PATH` is `/tmp/*`; the database metadata would otherwise remain while files disappear and the API reports `file_missing`. A persistent object-storage or database-backed provider is still required before release.
+Production uses the private S3-compatible provider (`DOCUMENT_STORAGE_BACKEND=s3`). The bucket must be private, with least-privilege read/write/delete credentials stored as Render secrets. Uploads are validated before the object is written; authenticated downloads stream the object only after the existing shipment authorization check; deletion removes the database row and object through the same API operation. The API exposes storage status in `/health` and `/ready` without exposing credentials.
+
+The provider account and credentials are external prerequisites: create a private bucket, enable server-side encryption, restrict the service key to that bucket, and configure lifecycle retention/versioning according to your retention policy. Before release, verify upload/download/delete after an API restart, simulate a provider outage, and perform a restore drill from the provider's versioned backup. Existing local-storage records are not copied automatically; migrate them with a reviewed one-time script before switching a live deployment to S3.
 
 Free services can sleep after inactivity and take about a minute to wake. The health check, migration retry, 30-second Portline timeout, in-process workers, and 180-second outbox retry window are designed for that behavior. They do not create an SLA or remove provider-specific runtime, storage, egress, or quota limits.
 

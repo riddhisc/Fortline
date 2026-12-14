@@ -43,13 +43,12 @@ flowchart LR
 ## 4. Document pipeline
 
 1. The user uploads a PDF or image. The API checks the extension against the real file signature (magic bytes).
-2. The file is stored through a storage interface (`LocalStorage` today) and a `document_jobs` row is created for the `parse` stage.
+2. The file is stored through the storage interface (`S3Storage` in production, `LocalStorage` for local development) and a `document_jobs` row is created for the `parse` stage.
 3. An in-process worker claims the job (with a lock and an attempt counter, maximum three attempts).
 4. Text is read from the PDF text layer, or by OCR (Tesseract) for scanned pages and images.
 5. The document moves through the statuses shown in the UI: **uploaded → parsing / OCR → parsed** (or **failed**).
 
-Limits: only **text** is stored (structured field extraction is deferred), and files live on ephemeral disk
-(see section 9).
+Limits: only **text** is extracted (structured field extraction is deferred). Production object storage is external and must be configured and verified before release.
 
 ## 5. Rules and exceptions
 

@@ -45,6 +45,12 @@ class Settings(BaseSettings):
     max_pages: int = 20
     max_image_pixels: int = 40_000_000
     document_storage_path: str = "./storage/documents"
+    document_storage_backend: str = "local"
+    document_storage_bucket: str = ""
+    document_storage_endpoint: str = ""
+    document_storage_region: str = "auto"
+    document_storage_access_key: str = ""
+    document_storage_secret_key: str = ""
     worker_lock_seconds: int = 300
     worker_poll_seconds: float = 1.0
     worker_stage_timeout_seconds: int = 120
@@ -92,6 +98,10 @@ class Settings(BaseSettings):
                 unsafe_flags.append("DATABASE_URL(SQLite)")
             if self.document_storage_path.replace("\\", "/").startswith("/tmp/"):
                 unsafe_flags.append("DOCUMENT_STORAGE_PATH(/tmp)")
+            if self.document_storage_backend.lower() != "s3":
+                unsafe_flags.append("DOCUMENT_STORAGE_BACKEND(!=s3)")
+            if not self.document_storage_bucket or not self.document_storage_access_key or not self.document_storage_secret_key:
+                unsafe_flags.append("DOCUMENT_STORAGE_S3_CREDENTIALS")
             if unsafe_flags:
                 raise ValueError(
                     "Production cannot start with demo, simulator, SQLite, or ephemeral storage settings: "

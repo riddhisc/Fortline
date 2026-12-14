@@ -27,6 +27,18 @@ class LocalStorage:
         if target.exists():
             target.unlink()
 
+    def exists(self, key: str) -> bool:
+        return self.path(key).is_file()
 
-def get_storage() -> LocalStorage:
+    def health(self) -> dict:
+        self.root.mkdir(parents=True, exist_ok=True)
+        return {"backend": "local", "status": "ok", "root": str(self.root)}
+
+
+def get_storage():
+    settings = get_settings()
+    if settings.document_storage_backend.lower() == "s3":
+        from app.storage.s3 import S3Storage
+
+        return S3Storage()
     return LocalStorage()

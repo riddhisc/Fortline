@@ -6,7 +6,7 @@ Scope: this repository only. The separate Portline repository was not modified.
 
 ## Executive summary
 
-MARITERA is functionally healthy as a local Docker/demo deployment, but it is **not approved for production release**. The main blocker is durable document storage: the only implementation is filesystem `LocalStorage`, while Render Free local disk is ephemeral. The API now fails closed when production is configured with `/tmp` storage, so a deployment cannot silently lose uploaded files. A persistent object-storage or database-backed provider must be selected, implemented, migrated, and verified before release.
+MARITERA is functionally healthy as a local Docker/demo deployment, but it is **not approved for production release**. A private S3-compatible provider and durable Portline cursor/pagination are now implemented. Production release is still blocked because no real bucket credentials/provider account or independently runnable credentialed Portline lifecycle was available for final verification.
 
 The audit also found and fixed stale active branding in API/bootstrap/report paths, and production configuration now rejects demo mode, the simulator, demo login, SQLite, and `/tmp` document storage. Existing APIs, internal identifiers, and the separate Portline project were preserved.
 
@@ -14,8 +14,8 @@ The audit also found and fixed stale active branding in API/bootstrap/report pat
 
 | Severity | Finding | Status / evidence |
 |---|---|---|
-| Critical | Uploaded document bytes use local filesystem storage only. Render Free disk is ephemeral. | BLOCKED. `app/storage/local.py` is the only provider; `Document.storage_key` stores a path key. Persistent provider is not present. Production now rejects `/tmp/*`. |
-| High | Portline poll watermark is in process memory and each poll asks for at most 500 jobs. | PARTIAL. The overlap and deterministic event IDs prevent duplicate ingestion, but restart durability and pagination are not implemented. `app/services/portline_outbox.py` contains `_POLL_STATE` and `POLL_PAGE_LIMIT = 500`. |
+| Critical | Uploaded document bytes use local filesystem storage only. Render Free disk is ephemeral. | PARTIALLY RESOLVED. `S3Storage` is implemented with private object reads/writes/deletes, server-side encryption, health checks, authenticated streaming downloads, and fail-closed production settings. Real bucket upload/download/restart/recovery verification is BLOCKED pending provider credentials. |
+| High | Portline poll watermark is in process memory and each poll asks for at most 500 jobs. | RESOLVED locally. `integration_cursors` persists watermark, query start, page cursor, and poll count; pages are processed and committed before cursor advancement; 501-job/two-page and duplicate tests pass. Real Portline cursor semantics remain externally BLOCKED. |
 | High | External Portline and provider credentials were not independently verified in this audit. | BLOCKED. No secret values were printed or added. Run the external integration checklist after credentials are available. |
 | Medium | Browser tokens are held by the existing SPA token client rather than an HttpOnly cookie session. | PARTIAL. Existing authentication remains protected by JWT/RBAC; a cookie-session migration would be a separate compatibility change. |
 | Medium | In-memory rate limits are process-local. | PARTIAL. Safe for the documented single-instance deployment, insufficient as a multi-instance global limiter. |
@@ -23,12 +23,13 @@ The audit also found and fixed stale active branding in API/bootstrap/report pat
 
 ## Changes made
 
-- `app/core/config.py`: default active app name is MARITERA; production rejects default/empty secrets, demo mode, simulator mode, demo login, SQLite, and `/tmp` document storage.
+- `app/core/config.py`: default active app name is MARITERA; production rejects default/empty secrets, demo mode, simulator mode, demo login, SQLite, non-S3 storage, `/tmp` storage, and missing S3 credentials.
 - `app/main.py`: FastAPI title, root response, and bootstrap display names are MARITERA.
 - `scripts/start_api.py`: production startup log identifies MARITERA and still runs Alembic before binding `$PORT`.
 - `render.yaml`: service names are MARITERA, demo flags are false, and the document path is an explicit deployment value instead of `/tmp`.
 - Active README, architecture, and Render deployment documentation now describe MARITERA and the persistent-storage release gate.
 - Added `tests/unit/test_production_config.py` covering safe production configuration and each fail-closed unsafe setting.
+- Added `app/storage/s3.py`, storage health output, authenticated object streaming, migration `007_durable_integration_cursor`, and pagination/restart regression tests.
 - Updated user-facing generated mapping, draft, investigation, journey, and scenario labels to MARITERA without renaming integration identifiers such as `fortline`, `portline`, or the existing environment variables.
 
 ## Authentication and security
@@ -39,7 +40,7 @@ Production secrets must be supplied through the runtime secret store and rotated
 
 ## Database and migrations
 
-Alembic migrations are checked in and the Render entrypoint runs `alembic upgrade head` with bounded retries before Uvicorn. The Portline job table is `portline_jobs`; the legacy document worker table is `document_jobs`. Existing migration downgrade tests remain green. SQLite is retained for tests only; production configuration now refuses SQLite.
+Alembic migrations are checked in and the Render entrypoint runs `alembic upgrade head` with bounded retries before Uvicorn. Migration `007_durable_integration_cursor` adds durable Portline progress and has a working downgrade. Fresh SQLite upgrade → downgrade to `006_portline_jobs_name` → upgrade passed. The Portline job table is `portline_jobs`; the legacy document worker table is `document_jobs`. SQLite is retained for tests only; production configuration now refuses SQLite.
 
 The application is explicitly single-tenant: tables do not have a tenant discriminator and production deployment must not be presented as multi-tenant isolation.
 
@@ -51,7 +52,7 @@ The deterministic rules, evidence citations, idempotent scans, fake-provider beh
 
 ## Portline reliability
 
-Fortline uses a transactional outbox, retry/backoff, circuit breaker, signed v1/v2 envelopes, inbound idempotency, schema validation, and on-demand/poll repair. The local stack has a running Portline API and Fortline API, but this audit did not invent external success evidence or print credentials. The durable poll cursor and >500-job pagination remain release follow-ups.
+MARITERA uses a transactional outbox, retry/backoff, circuit breaker, signed v1/v2 envelopes, inbound idempotency, schema validation, and on-demand/poll repair. The durable cursor is advanced only after a complete page; partial failures leave the last committed page boundary for retry, and an invalid cursor is restarted once before the error is raised. A real credentialed Portline lifecycle remains BLOCKED in this environment.
 
 ## Simulated or unavailable capabilities
 
@@ -70,7 +71,7 @@ Command:
 Result:
 
 ```text
-141 passed, 1 warning in 129.14s (0:02:09)
+145 passed, 1 warning in 156.84s (0:02:36)
 ```
 
 The warning is the existing Starlette/httpx deprecation warning. The first sandboxed attempt produced Windows `WinError 10013` loopback permission errors; rerunning with loopback permission produced the result above. No application failure was hidden.
@@ -81,7 +82,7 @@ Focused post-cleanup command:
 .venv\Scripts\python.exe -m pytest -q tests/ai tests/test_phase3_documents.py tests/contract/test_portline_webhook.py tests/unit/test_production_config.py --timeout=60
 ```
 
-Result: `24 passed, 1 warning in 27.79s`.
+Result: `22 passed, 1 warning in 34.99s`; the earlier focused run before the final cursor/provider adjustments was `12 passed`.
 
 ### Frontend
 
@@ -97,7 +98,7 @@ Results: `6 test files passed, 11 tests passed`; Vite build passed; TypeScript p
 
 ### Local Docker/runtime
 
-`docker compose config --quiet` passed. `docker compose ps` showed the local Postgres, MARITERA API, web, document worker, and Portline services running; the API and databases were healthy. Direct checks returned:
+`docker build -t maritera-api-blocker-check .` passed and installed `boto3`. Existing local Docker Compose health evidence remains valid: Postgres, MARITERA API, web, document worker, and Portline services were running; the API and databases were healthy. Direct checks returned:
 
 ```text
 GET http://localhost:8000/health -> 200
@@ -115,11 +116,11 @@ EPHEMERAL_STORAGE_REJECTED True
 
 ### CI / external deployment
 
-Not re-run against a remote provider in this audit. Render/Neon and external Portline credentials require a manual deployment verification. This is BLOCKED evidence, not a pass.
+Not re-run against a remote provider in this audit. Render/Neon, a private S3-compatible bucket, and external Portline credentials require manual deployment verification. This is BLOCKED evidence, not a pass.
 
 ## Release recommendation
 
-**NO-GO for production.** Local/demo readiness is PASS. Production security configuration is safer and fail-closed, but durable uploaded-document storage is still a Critical blocker. Before release: choose and implement a persistent storage provider, add migration/restore and private-download tests for it, persist and paginate the Portline poll cursor, run the full SQLite and PostgreSQL suites against fresh databases, and complete a real Render/Neon/Portline smoke test without exposing secrets.
+**NO-GO for production.** Local readiness is PASS and the code blockers are implemented. Before release: configure and verify a private S3-compatible bucket and restore drill, run the full PostgreSQL suite against a fresh database, and complete a real Render/Neon/Portline smoke test without exposing secrets.
 
 ## Windows operator commands
 

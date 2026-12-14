@@ -15,6 +15,7 @@ from sqlalchemy.orm import Session
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.models.entities import (
+    IntegrationCursor,
     OutboxEvent,
     PortlineJob,
     Shipment,
@@ -339,33 +340,76 @@ def poll_repair_portline_jobs(
     """Poll Portline for jobs and ingest any missing events without duplicates."""
     client = client or PortlineClient()
     started = datetime.now(UTC)
-    _POLL_STATE["polls"] += 1
-    watermark = _POLL_STATE["watermark"]
-    if updated_since is None and not full and watermark is not None and _POLL_STATE["polls"] % FULL_RECONCILE_EVERY != 0:
-        updated_since = watermark - POLL_OVERLAP
-    jobs_response = client.get_jobs(updated_since=updated_since, limit=POLL_PAGE_LIMIT)
-    job_items = jobs_response if isinstance(jobs_response, list) else jobs_response.get("items", [])
-
     repaired_jobs = 0
     ingested_events = 0
     created_jobs = 0
+    jobs_inspected = 0
 
-    for item in job_items:
-        job_ref = item.get("job_ref")
-        if not job_ref:
+    # Preserve the small pure-call compatibility path; production workers always pass a session.
+    if session is None:
+        _POLL_STATE["polls"] += 1
+        watermark = _POLL_STATE["watermark"]
+        if updated_since is None and not full and watermark is not None and _POLL_STATE["polls"] % FULL_RECONCILE_EVERY != 0:
+            updated_since = watermark - POLL_OVERLAP
+        jobs_response = client.get_jobs(updated_since=updated_since, limit=POLL_PAGE_LIMIT)
+        _POLL_STATE["watermark"] = started
+        return {"jobs_inspected": len(jobs_response or []), "jobs_repaired": 0, "events_ingested": 0, "jobs_created": 0}
+
+    cursor_row = session.get(IntegrationCursor, "portline_jobs")
+    if cursor_row is None:
+        cursor_row = IntegrationCursor(name="portline_jobs", updated_at=started)
+        session.add(cursor_row)
+        session.flush()
+    cursor_row.poll_count += 1
+    if full:
+        cursor_row.next_cursor = None
+        cursor_row.query_started_at = started
+    elif cursor_row.next_cursor:
+        updated_since = cursor_row.query_started_at
+    elif updated_since is None and cursor_row.watermark is not None and cursor_row.poll_count % FULL_RECONCILE_EVERY != 0:
+        updated_since = cursor_row.watermark - POLL_OVERLAP
+    if cursor_row.query_started_at is None:
+        cursor_row.query_started_at = started
+
+    next_cursor = cursor_row.next_cursor
+    cursor_reset_attempted = False
+    while True:
+        kwargs = {"updated_since": updated_since, "limit": POLL_PAGE_LIMIT}
+        if next_cursor:
+            kwargs["cursor"] = next_cursor
+        try:
+            jobs_response = client.get_jobs(**kwargs)
+        except AppError:
+            if next_cursor and not cursor_reset_attempted:
+                # A partner may expire cursors. Restart the same bounded query; if the
+                # partner is actually unavailable, the second call raises to the worker.
+                cursor_reset_attempted = True
+                next_cursor = None
+                cursor_row.next_cursor = None
+                session.commit()
+                continue
+            raise
+        job_items = jobs_response if isinstance(jobs_response, list) else jobs_response.get("items", [])
+        jobs_inspected += len(job_items)
+        for item in job_items:
+            job_ref = item.get("job_ref")
+            if not job_ref:
+                continue
+            created = ensure_job_known(session, item)
+            new_events = _ingest_events(session, client, job_ref)
+            ingested_events += new_events
+            created_jobs += 1 if created else 0
+            if created or new_events:
+                repaired_jobs += 1
+        next_cursor = None if isinstance(jobs_response, list) else (jobs_response.get("next_cursor") or jobs_response.get("nextCursor"))
+        if next_cursor:
+            # The boundary is durable only after this entire page is processed.
+            cursor_row.next_cursor = next_cursor
+            session.commit()
             continue
-
-        created = ensure_job_known(session, item)
-        new_events = _ingest_events(session, client, job_ref)
-        ingested_events += new_events
-        created_jobs += 1 if created else 0
-        if created or new_events:
-            repaired_jobs += 1
-
-    _POLL_STATE["watermark"] = started
-    return {
-        "jobs_inspected": len(job_items),
-        "jobs_repaired": repaired_jobs,
-        "events_ingested": ingested_events,
-        "jobs_created": created_jobs,
-    }
+        cursor_row.next_cursor = None
+        cursor_row.query_started_at = None
+        cursor_row.watermark = started
+        session.commit()
+        break
+    return {"jobs_inspected": jobs_inspected, "jobs_repaired": repaired_jobs, "events_ingested": ingested_events, "jobs_created": created_jobs}

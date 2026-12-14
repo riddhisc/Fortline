@@ -18,6 +18,10 @@ def _production(**overrides) -> Settings:
         "bootstrap_admin_password": "admin-secret",
         "bootstrap_viewer_password": "viewer-secret",
         "document_storage_path": "/var/lib/maritera-documents",
+        "document_storage_backend": "s3",
+        "document_storage_bucket": "maritera-documents",
+        "document_storage_access_key": "access",
+        "document_storage_secret_key": "secret",
         "demo_mode": False,
         "enable_simulator": False,
         "demo_login_enabled": False,
@@ -38,6 +42,7 @@ def test_safe_production_configuration_is_accepted():
         {"demo_login_enabled": True},
         {"database_url": "sqlite:///./unsafe.db"},
         {"document_storage_path": "/tmp/maritera-documents"},
+        {"document_storage_backend": "local"},
     ],
 )
 def test_unsafe_production_configuration_is_rejected(override):
