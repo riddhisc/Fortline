@@ -77,7 +77,7 @@ export function ExceptionsPage() {
               <h2 className="mt-1 text-lg font-semibold">{selected.rule_code}</h2>
               <p className="text-sm text-muted">{selected.carrier} · {selected.destination_port}</p>
               <div className="mt-3 flex gap-2">
-                <button className="rounded bg-accent-solid px-2 py-1 text-xs font-semibold text-on-accent" onClick={() => update.mutate("investigating")}>Investigate</button>
+                <button className="rounded bg-indigo-600 px-2 py-1 text-xs font-semibold text-white" onClick={() => update.mutate("investigating")}>Investigate</button>
                 <button className="rounded border px-2 py-1 text-xs" onClick={() => update.mutate("resolved")}>Resolve</button>
                 <button className="rounded border px-2 py-1 text-xs" onClick={() => update.mutate("dismissed")}>Dismiss</button>
               </div>

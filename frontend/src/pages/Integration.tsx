@@ -46,7 +46,7 @@ export function IntegrationPage() {
               Break it
             </label>
           )}
-          <button className="rounded-md bg-accent-solid px-3 py-2 text-sm font-semibold text-on-accent" type="button" onClick={() => sync.mutate()} disabled={sync.isPending}>
+          <button className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white" type="button" onClick={() => sync.mutate()} disabled={sync.isPending}>
             {sync.isPending ? "Syncing…" : "Run sync"}
           </button>
         </div>

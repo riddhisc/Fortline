@@ -52,7 +52,7 @@ export function UsersPanel() {
         <select className="rounded-md border px-2 py-1" aria-label="New user role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
           {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
         </select>
-        <button className="rounded-md bg-accent-solid px-3 py-2 font-semibold text-on-accent sm:col-span-2" type="submit" disabled={create.isPending}>
+        <button className="rounded-md bg-indigo-600 px-3 py-2 font-semibold text-white sm:col-span-2" type="submit" disabled={create.isPending}>
           {create.isPending ? "Adding…" : "Add user"}
         </button>
       </form>

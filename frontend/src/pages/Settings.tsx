@@ -64,7 +64,7 @@ export function SettingsPage() {
           <button className="rounded-md border px-3 py-2 text-sm font-semibold" type="button" onClick={() => preview.mutate()} disabled={preview.isPending}>
             {preview.isPending ? "Previewing…" : "Preview impact"}
           </button>
-          <button className="rounded-md bg-accent-solid px-3 py-2 text-sm font-semibold text-on-accent" type="submit" disabled={save.isPending}>
+          <button className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white" type="submit" disabled={save.isPending}>
             Save settings
           </button>
         </div>

@@ -20,7 +20,7 @@ export function DashboardPage() {
             <h1 className="fortline-display mt-6 max-w-3xl text-fg">Keep every shipment<br /><em>in motion.</em></h1>
             <p className="mt-6 max-w-xl text-base leading-7 text-fg/80 md:text-lg">One operating view for import, export, documents, and the signals that move cargo from port to customer.</p>
             <div className="mt-8 flex flex-wrap gap-3">
-              <Link to="/exceptions" className="inline-flex items-center gap-2 rounded-xl bg-accent-solid px-4 py-3 text-sm font-bold text-on-accent transition hover:brightness-110">Open exception desk <ArrowUpRight size={16} /></Link>
+              <Link to="/exceptions" className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-3 text-sm font-bold text-white transition hover:brightness-110">Open exception desk <ArrowUpRight size={16} /></Link>
               <Link to="/documents" className="inline-flex items-center gap-2 rounded-xl border border-ink/15 bg-surface px-4 py-3 text-sm font-semibold text-fg transition hover:bg-ink/[.07]">Browse documents <FileText size={16} /></Link>
             </div>
           </div>

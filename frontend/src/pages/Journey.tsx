@@ -22,7 +22,7 @@ export function JourneyPage() {
     <form className="mt-5 flex max-w-xl gap-2" onSubmit={(event) => { event.preventDefault(); setSubmitted(jobRef.trim()); }}>
       <input className="min-w-0 flex-1 rounded-md border bg-surface px-3 py-2 text-sm" list="known-jobs" value={jobRef} onChange={(event) => setJobRef(event.target.value)} aria-label="Job reference" placeholder="JOB-2026-000101" />
       <datalist id="known-jobs">{jobs.map((job) => <option key={job.job_ref} value={job.job_ref}>{job.container_no || ""}</option>)}</datalist>
-      <button className="rounded-md bg-accent-solid px-3 py-2 text-sm font-semibold text-on-accent" type="submit">Load journey</button>
+      <button className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white" type="submit">Load journey</button>
     </form>
     {known.isSuccess && jobs.length === 0 && !submitted && <p className="mt-6 rounded-xl border border-dashed p-5 text-sm text-muted">No Portline jobs have synced yet. Create one in <PortlineLink>Portline</PortlineLink> or run a scenario from Integrations, then enter its job reference above.</p>}
     {query.isLoading && <p className="mt-6 text-sm text-muted">Loading Portline journey…</p>}

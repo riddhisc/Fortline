@@ -22,7 +22,7 @@ export function PickupRequestBox({ row }: { row: ExceptionRow }) {
       <p className="mt-0.5 text-muted">No truck is assigned and free days are running out. Tell Portline where to deliver the container.</p>
       <form className="mt-2 flex flex-wrap gap-2" onSubmit={(e) => { e.preventDefault(); setMessage(""); send.mutate(); }}>
         <input className="min-w-0 flex-1 rounded-md border px-2 py-1" required placeholder="Delivery address (warehouse / consignee)" aria-label="Delivery address" value={toAddress} onChange={(e) => setToAddress(e.target.value)} />
-        <button className="rounded-md bg-accent-solid px-3 py-1 font-semibold text-on-accent" type="submit" disabled={send.isPending}>
+        <button className="rounded-md bg-indigo-600 px-3 py-1 font-semibold text-white" type="submit" disabled={send.isPending}>
           {send.isPending ? "Sending…" : "Request pickup"}
         </button>
       </form>

@@ -110,7 +110,7 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
             {error && <p className="mt-4 rounded-md bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{error}</p>}
             {retrySeconds > 0 && <p className="mt-2 text-sm text-muted" role="status">Try again in {retrySeconds}s.</p>}
 
-            <button type="submit" disabled={busy !== "" || retrySeconds > 0} className="mt-6 w-full rounded-lg bg-accent-solid px-3 py-2.5 text-sm font-semibold text-on-accent disabled:opacity-60">
+            <button type="submit" disabled={busy !== "" || retrySeconds > 0} className="mt-6 w-full rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
               {busy === "signin" ? "Signing in…" : "Sign in"}
             </button>
           </form>
