@@ -57,6 +57,16 @@ def _windows_socketpair(*_args, **_kwargs):
     return left, right
 
 
+@pytest.fixture(autouse=True)
+def stable_windows_testclient(monkeypatch):
+    """Keep every TestClient, including small local clients, off Proactor socketpair setup."""
+    if hasattr(asyncio, "WindowsSelectorEventLoopPolicy"):
+        asyncio.set_event_loop_policy(asyncio.WindowsSelectorEventLoopPolicy())
+    if os.name == "nt":
+        monkeypatch.setattr(socket, "socketpair", _windows_socketpair)
+    yield
+
+
 @pytest.fixture
 def client(tmp_path, monkeypatch):
     # AnyIO's Windows TestClient portal can hang while creating a Proactor

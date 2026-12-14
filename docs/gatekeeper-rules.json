@@ -27,10 +27,9 @@
         {
           "id": "ask",
           "routes": ["/fortline/ask"],
-          "algorithm": "token_bucket",
+          "algorithm": "sliding_window_counter",
           "limit": 15,
-          "windowMs": 60000,
-          "burst": 5
+          "windowMs": 60000
         },
         {
           "id": "upload",

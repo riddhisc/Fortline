@@ -136,6 +136,11 @@ Confirmed is green with a check and the word Confirmed. Hypothesis is amber with
 - Frontend: `frontend/vercel.json` (set `VITE_API_URL` to the API origin for production builds, or keep the Vite proxy in local dev).
 - OpenAPI types: `cd frontend && npm run gen:api` (API must be running), or from the checked-in `frontend/openapi.json`.
 
+## Rate limiting
+
+Fortline uses production-only in-memory request limits, failed-login account protection, and optional Gatekeeper
+checks. See [`docs/RATE_LIMITING.md`](docs/RATE_LIMITING.md) for the rules, visitor-IP behavior, and deployment checks.
+
 ## Live demo
 
 - API: `https://<fortline-api-url>`
@@ -170,7 +175,7 @@ secret environment values.
 
 ### Render deployment verification
 
-Real Linux-container output: focused deployment/reliability tests `11 passed, 1 warning in 12.12s`; full SQLite backend `104 passed, 2 warnings in 100.98s`; full PostgreSQL backend against a separate disposable test database `104 passed, 1 warning in 231.65s`; frontend `npm run build` passed. A rebuilt Docker image migrated a fresh SQLite database, listened on `0.0.0.0:8099` from `PORT=8099`, returned `/health` HTTP 200 with `document_worker.status=running`, and logged exactly one in-process document worker and one Portline worker.
+Current local verification (2026-12-14): full backend `135 passed, 1 warning in 125.34s`; frontend Vitest `11 passed` and `npm run build` passed. Historical Linux-container deployment evidence is recorded in `docs/CODEX_FINAL_REPORT.md`. A rebuilt Docker image migrated a fresh SQLite database, listened on `0.0.0.0:8099` from `PORT=8099`, returned `/health` HTTP 200 with `document_worker.status=running`, and logged exactly one in-process document worker and one Portline worker.
 
 ### How Fortline and Portline fit together
 

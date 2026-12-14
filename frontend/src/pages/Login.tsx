@@ -1,5 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
-import { authOptions, demoLogin, login } from "../api";
+import { ApiError, authOptions, demoLogin, login } from "../api";
 import { getWakeState, subscribeWake } from "../wake";
 
 function Brand() {
@@ -38,7 +38,14 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState("");
   const [busy, setBusy] = useState<"" | "signin" | "demo">("");
+  const [retrySeconds, setRetrySeconds] = useState(0);
   const [demoAvailable, setDemoAvailable] = useState(true);
+
+  useEffect(() => {
+    if (retrySeconds <= 0) return undefined;
+    const timer = setInterval(() => setRetrySeconds((seconds) => Math.max(0, seconds - 1)), 1000);
+    return () => clearInterval(timer);
+  }, [retrySeconds]);
 
   useEffect(() => {
     let cancelled = false;
@@ -54,6 +61,7 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
       onSuccess();
     } catch (err) {
       setError((err as Error).message);
+      if (err instanceof ApiError && err.retryAfterSeconds > 0) setRetrySeconds(err.retryAfterSeconds);
     } finally {
       setBusy("");
     }
@@ -104,8 +112,9 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
             </div>
 
             {error && <p className="mt-4 rounded-md bg-danger/10 px-3 py-2 text-sm text-danger" role="alert">{error}</p>}
+            {retrySeconds > 0 && <p className="mt-2 text-sm text-muted" role="status">Try again in {retrySeconds}s.</p>}
 
-            <button type="submit" disabled={busy !== ""} className="mt-6 w-full rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
+            <button type="submit" disabled={busy !== "" || retrySeconds > 0} className="mt-6 w-full rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
               {busy === "signin" ? "Signing in…" : "Sign in"}
             </button>
           </form>
@@ -115,7 +124,7 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
               <div className="flex items-center gap-3 text-xs text-muted" aria-hidden="true">
                 <span className="h-px flex-1 bg-ink/10" />or<span className="h-px flex-1 bg-ink/10" />
               </div>
-              <button type="button" disabled={busy !== ""} onClick={() => void run("demo", demoLogin)} className="mt-5 w-full rounded-lg border border-ink/20 bg-surface px-3 py-2.5 text-sm font-semibold disabled:opacity-60">
+              <button type="button" disabled={busy !== "" || retrySeconds > 0} onClick={() => void run("demo", demoLogin)} className="mt-5 w-full rounded-lg border border-ink/20 bg-surface px-3 py-2.5 text-sm font-semibold disabled:opacity-60">
                 {busy === "demo" ? "Opening demo…" : "View demo"}
               </button>
               <p className="mt-2 text-center text-xs text-muted">No account needed. Explore the workspace with sample data.</p>

@@ -1,6 +1,21 @@
 import { fetchWithWake } from "./wake";
 
-export class ApiError extends Error {}
+export class ApiError extends Error {
+  readonly status?: number;
+  readonly retryAfterSeconds: number;
+
+  constructor(message: string, status?: number, retryAfterSeconds = 0) {
+    super(message);
+    this.name = "ApiError";
+    this.status = status;
+    this.retryAfterSeconds = retryAfterSeconds;
+  }
+}
+
+export function getRetryAfterSeconds(response: Response): number {
+  const value = Number(response.headers.get("Retry-After"));
+  return Number.isFinite(value) && value > 0 ? Math.ceil(value) : 0;
+}
 
 const API_BASE_URL = (import.meta.env.VITE_API_URL || "").replace(/\/$/, "");
 const TOKEN_KEY = "nexus.access_token";
@@ -33,7 +48,13 @@ async function startSession(path: string, body?: unknown, keepRefresh = true): P
     throw new ApiError("Cannot reach the Fortline API after several tries. Please check your connection and try again.");
   }
   const data = await readJson(response);
-  if (!response.ok) throw new ApiError(data?.error?.message || `Sign-in failed (${response.status})`);
+  if (!response.ok) {
+    throw new ApiError(
+      data?.error?.message || `Sign-in failed (${response.status})`,
+      response.status,
+      response.status === 429 ? getRetryAfterSeconds(response) : 0,
+    );
+  }
   if (!data?.access_token) throw new ApiError("The server answered, but not like the Fortline API. Check that VITE_API_URL points at the API service.");
   localStorage.setItem(TOKEN_KEY, data.access_token);
   // The shared demo account is not remembered: when its short access token expires the sign-in screen returns.
@@ -134,7 +155,11 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
     throw new ApiError("Please sign in to continue.");
   }
   if (!response.ok) {
-    throw new ApiError(data?.error?.message || `Request failed (${response.status})`);
+    throw new ApiError(
+      data?.error?.message || `Request failed (${response.status})`,
+      response.status,
+      response.status === 429 ? getRetryAfterSeconds(response) : 0,
+    );
   }
   if (data === undefined) {
     throw new ApiError("The server returned something that is not JSON. Check that VITE_API_URL points at the API service.");

@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError
-from app.core.ratelimit import enforce
+from app.core.ratelimit import clear_local, client_ip, enforce
 from app.core.security import (
     create_access_token,
     create_refresh_token,
@@ -41,10 +41,16 @@ def _tokens(user: User) -> dict:
 @router.post("/login")
 def login(payload: LoginRequest, request: Request, session: Session = Depends(get_db)) -> dict:
     enforce(request, "login")
-    enforce(request, "login_account", subject=payload.email.strip().lower())
-    user = session.scalar(select(User).where(User.email == payload.email.lower()))
+    email = payload.email.strip().lower()
+    account_ip_key = f"{email}|{client_ip(request)}"
+    enforce(request, "login_account", subject=account_ip_key, check_only=True)
+    enforce(request, "login_account_global", subject=email, check_only=True)
+    user = session.scalar(select(User).where(User.email == email))
     if user is None or not verify_password(payload.password, user.password_hash):
+        enforce(request, "login_account", subject=account_ip_key)
+        enforce(request, "login_account_global", subject=email)
         raise AppError("invalid_credentials", "Invalid email or password.", status=401)
+    clear_local("login_account", account_ip_key)
     user.last_login_at = datetime.now(UTC)
     session.flush()
     return _tokens(user)

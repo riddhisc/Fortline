@@ -75,6 +75,15 @@ def test_client_ip_uses_the_configured_header_and_ignores_forwarded_for():
     assert ratelimit.client_ip(_request({"x-forwarded-for": "1.1.1.1"})) == "10.0.0.1"
 
 
+def test_missing_client_ip_header_warns_once_when_limits_are_enabled(monkeypatch, caplog):
+    _enable(monkeypatch)
+    with caplog.at_level("WARNING", logger="fortline.ratelimit"):
+        assert ratelimit.client_ip(_request()) == "10.0.0.1"
+        assert ratelimit.client_ip(_request()) == "10.0.0.1"
+    warnings = [record for record in caplog.records if "Configured client IP header" in record.message]
+    assert len(warnings) == 1
+
+
 def test_limits_are_off_by_default_outside_production():
     request = _request()
     for _ in range(50):
@@ -175,3 +184,50 @@ def test_login_is_throttled_per_account(monkeypatch, tmp_path):
             assert client.get("/health").status_code == 200
     finally:
         reset_engine()
+
+
+def test_failed_attempts_are_scoped_to_account_and_ip(client, monkeypatch):
+    _enable(monkeypatch)
+    body = {"email": "admin@nexus.local", "password": "wrong-password"}
+    assert [client.post("/api/v1/auth/login", json=body, headers={"cf-connecting-ip": "198.51.100.10"}).status_code for _ in range(5)] == [401] * 5
+    response = client.post(
+        "/api/v1/auth/login",
+        json={"email": " admin@nexus.local ", "password": "nexus-admin"},
+        headers={"cf-connecting-ip": "198.51.100.11"},
+    )
+    assert response.status_code == 200
+
+
+def test_successful_logins_do_not_consume_account_failure_limit(client, monkeypatch):
+    _enable(monkeypatch)
+    body = {"email": "admin@nexus.local", "password": "nexus-admin"}
+    assert [client.post("/api/v1/auth/login", json=body, headers={"cf-connecting-ip": "198.51.100.12"}).status_code for _ in range(6)] == [200] * 6
+
+
+def test_account_ip_failure_limit_returns_retry_after(client, monkeypatch):
+    _enable(monkeypatch)
+    body = {"email": "admin@nexus.local", "password": "wrong-password"}
+    for _ in range(5):
+        assert client.post("/api/v1/auth/login", json=body, headers={"cf-connecting-ip": "198.51.100.13"}).status_code == 401
+    blocked = client.post("/api/v1/auth/login", json=body, headers={"cf-connecting-ip": "198.51.100.13"})
+    assert blocked.status_code == 429
+    assert blocked.headers.get("retry-after")
+    assert blocked.json()["error"]["message"].startswith("Too many requests")
+
+
+def test_account_global_failure_limit_catches_distributed_guessing(client, monkeypatch):
+    _enable(monkeypatch)
+    body = {"email": "not-registered@example.com", "password": "wrong-password"}
+    for index in range(30):
+        response = client.post(
+            "/api/v1/auth/login",
+            json=body,
+            headers={"cf-connecting-ip": f"198.51.101.{index + 1}"},
+        )
+        assert response.status_code == 401
+    blocked = client.post(
+        "/api/v1/auth/login",
+        json=body,
+        headers={"cf-connecting-ip": "198.51.101.31"},
+    )
+    assert blocked.status_code == 429

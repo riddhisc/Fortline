@@ -107,6 +107,20 @@ Free services can sleep after inactivity and take about a minute to wake. The he
 - **Deploys are manual** on this setup: after each push, use Manual Deploy, Deploy latest commit on every service you changed.
 <!-- integration-updates:end -->
 
+## After-deploy checklist
+
+1. For the latest commit, use **Manual Deploy → Deploy latest commit** on `portline-api`, `fortline-api`,
+   and `fortline-web`. The Portline deployment step is documented here for coordination only; this repository
+   does not modify the separate service.
+2. Run one scenario from Fortline's **Integration** page and confirm the signed events flow in both directions.
+3. Only after that scenario succeeds, set `HMAC_REQUIRE_V2=true` on both API services and redeploy both.
+   Both sides already send and verify `t=<unix>,v1=<hex>,v2=<hex>`; do not add this setting to `render.yaml`.
+4. In the Fortline GitHub repository, add repository variables `FORTLINE_API_URL` and `PORTLINE_API_URL` under
+   **Settings → Secrets and variables → Actions → Variables**. Use base URLs with no trailing slash so `keepalive.yml`
+   can ping both services.
+5. Check the Fortline API Render logs for the one-time missing client-IP-header warning. If it appears, set
+   `CLIENT_IP_HEADER` to the real edge header and redeploy.
+
 ## Verification
 
 ```powershell

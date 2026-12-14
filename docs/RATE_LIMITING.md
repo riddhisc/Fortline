@@ -11,7 +11,8 @@ It is **on in production and off in local development**. Set `RATE_LIMIT_ENABLED
 | Rule | Where | Limit | Counted per |
 |---|---|---|---|
 | `login` | `POST /api/v1/auth/login` | 10 per minute | visitor IP |
-| `login_account` | same | 5 per 5 minutes | email address tried |
+| `login_account` | same | 5 per 5 minutes | normalized account + visitor IP, failed attempts only |
+| `login_account_global` | same | 30 per 15 minutes | normalized account across visitor IPs, failed attempts only |
 | `demo_login` | `POST /api/v1/auth/demo-login` | 20 per minute | visitor IP |
 | `refresh` | `POST /api/v1/auth/refresh` | 30 per minute | visitor IP |
 | `ask` | `POST /investigate` (Ask Fortline) | 15 per minute | signed-in user |
@@ -22,6 +23,14 @@ It is **on in production and off in local development**. Set `RATE_LIMIT_ENABLED
 
 Not limited: `/health`, `/ready` and the Portline webhook (it is already protected by a signature check).
 A blocked caller gets HTTP 429, a `Retry-After` header, and the message "Too many requests. Please try again in N seconds."
+
+Login account protection is checked before credentials are verified but is only incremented after a failed
+credential check. Successful logins never consume either account-failure counter. The first counter is keyed by
+normalized email (`strip().lower()`) and visitor IP, allowing five failures from one address in five minutes.
+The second counter allows thirty failures for that normalized email across all visitor IPs in fifteen minutes;
+this higher cap catches distributed guessing while accepting that a coordinated attack can temporarily affect
+the account even when the attacker is spread across addresses. Unknown and registered emails return the same
+401 and 429 messages.
 
 ## Two layers
 
@@ -46,8 +55,9 @@ Gatekeeper's "challenge" answer is treated as "blocked", because Fortline has no
 2. Create an API key for that project with the `check` scope. Do not reuse the public demo key.
 3. On the `fortline-api` Render service set `GATEKEEPER_URL` (for example `https://gatekeeper-api-f0xw.onrender.com`)
    and `GATEKEEPER_API_KEY`.
-4. Confirm it works: make 11 wrong sign-in attempts from one browser. The 11th (or the 6th for one email address)
-   returns 429, and the decisions appear in the Gatekeeper dashboard.
+4. Confirm it works: make 11 wrong sign-in attempts from one browser. The 11th returns 429 from the per-IP
+   login rule, and the decisions appear in the Gatekeeper dashboard. The account-failure counters are local
+   Fortline protections for failed credentials and are not represented by the Gatekeeper login rule.
 
 ## Which visitor IP is used
 
@@ -55,5 +65,7 @@ Render sits behind Cloudflare, which sets `CF-Connecting-IP` to the real visitor
 the visitor sends. Fortline reads that header (`CLIENT_IP_HEADER`). It deliberately ignores `X-Forwarded-For`,
 because Render appends to whatever the visitor put there, so a visitor could pick their own identity.
 
-If every visitor seems to share one limit, log the request headers once and set `CLIENT_IP_HEADER` to the
-header that carries the real address.
+If every visitor seems to share one limit, Fortline logs one warning per process when the configured header is
+missing and falls back to the request socket address. Check the Render API logs for that warning after a deploy,
+then set `CLIENT_IP_HEADER` to the header that actually carries the real address and redeploy. Never use
+`X-Forwarded-For` for this setting.
