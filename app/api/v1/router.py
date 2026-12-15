@@ -60,6 +60,7 @@ from app.services.scan import run_scan
 from app.services.seed import seed_database
 from app.services.settings_store import list_settings, update_settings
 from app.services.sync import health_snapshot, sync_references
+from app.storage.hooks import after_commit, on_rollback
 from app.storage.local import get_storage
 
 router = APIRouter(prefix="/api/v1")
@@ -1179,7 +1180,10 @@ async def upload_document(
     )
     session.add(row)
     session.flush()
-    get_storage().put(key, data)
+    storage = get_storage()
+    storage.put(key, data)
+    # If enqueue/flush/commit fails after the object was written, remove the orphan.
+    on_rollback(session, lambda: storage.delete(key))
     enqueue_document(session, row)
     session.flush()
     return _document_dict(row)
@@ -1213,16 +1217,21 @@ def document_file(document_id: UUID, session: Session = Depends(get_db), user: U
     if row is None:
         raise AppError("not_found", "Document not found.", status=404)
     _check_document_access(session, user, row)
-    storage = get_storage()
-    if not storage.exists(row.storage_key):
-        raise AppError("file_missing", "Document file is missing from storage.", status=404)
     try:
-        data = storage.read(row.storage_key)
+        data = get_storage().read(row.storage_key)
     except FileNotFoundError as exc:
         raise AppError("file_missing", "Document file is missing from storage.", status=404) from exc
     return StreamingResponse(iter([data]), media_type=row.mime_type,
-                             headers={"Content-Disposition": f'attachment; filename="{Path(row.original_filename).name}"',
+                             headers={"Content-Disposition": _content_disposition(row.original_filename),
                                       "X-Content-Type-Options": "nosniff"})
+
+
+def _content_disposition(filename: str) -> str:
+    from urllib.parse import quote
+
+    name = Path(filename or "document").name or "document"
+    ascii_name = "".join(c if 32 <= ord(c) < 127 and c not in '"\\;' else "_" for c in name)
+    return f"attachment; filename=\"{ascii_name}\"; filename*=UTF-8''{quote(name, safe='')}"
 
 
 @router.get("/documents/{document_id}/pages/{page_no}")
@@ -1298,7 +1307,9 @@ def delete_document(document_id: UUID, session: Session = Depends(get_db), _user
     key = row.storage_key
     session.delete(row)
     session.flush()
-    get_storage().delete(key)
+    storage = get_storage()
+    # Remove the object only after the row deletion is durable; a failed commit keeps both.
+    after_commit(session, lambda: storage.delete(key))
     return Response(status_code=204)
 
 

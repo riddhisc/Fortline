@@ -184,7 +184,10 @@ def downgrade() -> None:
         op.drop_column("shipments", col_name)
 
     # Drop legs
-    op.drop_index("ix_legs_job_seq", table_name="legs")
+    # On a fresh database migration 001 already built the current schema and upgrade() returned
+    # early, so this index may never have been created.
+    if "ix_legs_job_seq" in {i["name"] for i in sa.inspect(op.get_bind()).get_indexes("legs")}:
+        op.drop_index("ix_legs_job_seq", table_name="legs")
     op.drop_index("ix_legs_job_id", table_name="legs")
     op.drop_table("legs")
 

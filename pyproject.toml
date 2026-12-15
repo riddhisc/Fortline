@@ -31,6 +31,7 @@ dev = [
     "pytest-timeout>=2.3",
     "pytest-asyncio>=0.24",
     "ruff>=0.7",
+    "moto[s3]>=5.0,<6",
 ]
 
 [tool.pytest.ini_options]

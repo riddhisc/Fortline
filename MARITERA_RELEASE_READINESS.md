@@ -1,140 +1,51 @@
-# MARITERA release-readiness audit
+# MARITERA release readiness
 
-Audit date: 2026-12-14 (Asia/Calcutta)  
-Repository: Fortline/MARITERA, branch `main`  
-Scope: this repository only. The separate Portline repository was not modified.
+Review date: 2026-12-15 (Asia/Calcutta). Repository: MARITERA (formerly Fortline). Portline was not modified.
+Environment: Linux sandbox, Python 3.13, PostgreSQL 16.15, moto 5.2.7 (simulated S3). Not Windows, not Render.
 
-## Executive summary
+## Recommendation: **NO-GO** for a public production launch
 
-MARITERA is functionally healthy as a local Docker/demo deployment, but it is **not approved for production release**. A private S3-compatible provider and durable Portline cursor/pagination are now implemented. Production release is still blocked because no real bucket credentials/provider account or independently runnable credentialed Portline lifecycle was available for final verification.
+A restricted staging/pilot deployment is reasonable once the P1 items below are done. Production is not approved because real-provider storage, real Portline integration and real-deployment behaviour have **not** been verified.
 
-The audit also found and fixed stale active branding in API/bootstrap/report paths, and production configuration now rejects demo mode, the simulator, demo login, SQLite, and `/tmp` document storage. Existing APIs, internal identifiers, and the separate Portline project were preserved.
+## Prioritised remaining blockers
 
-## Findings
+| Priority | Blocker | Status | Needs |
+|---|---|---|---|
+| P0 | Real S3 bucket verification (upload, authed/unauthed download, delete, restart, outage/recovery, backup/restore) | BLOCKED | Provider account, private bucket, scoped credentials (checklist §A) |
+| P0 | Real Maritera–Portline staging lifecycle incl. HMAC v2 and replay | BLOCKED | Deployed Portline staging URL, keys and secrets (checklist §B) |
+| P0 | Portline has no pagination; >500 changed jobs cannot be read by Maritera | BLOCKED (other repo) | Keyset pagination in Portline `GET /api/jobs` |
+| P1 | Refresh token in `localStorage`, no rotation/revocation | NOT STARTED | Implement migration plan in the blocker-resolution doc §5 if real users sign in |
+| P1 | Migration path not CI-tested on PostgreSQL (suite uses `create_all`); 3 migration-only indexes missing from ORM; downgrade below 005 unsupported | PARTIALLY RESOLVED | CI job `alembic upgrade head` + suite; declare indexes in ORM |
+| P1 | Render free tier: cold starts, in-process workers, single instance | Accepted risk | Paid always-on instance for real use |
+| P2 | Rate limiter process-local | PARTIALLY RESOLVED | Valkey/Redis only if scaling beyond one instance |
+| P2 | `HMAC_REQUIRE_V2` not yet enforced | NOT STARTED | Set `true` after both services deploy v2 |
+| P2 | Stale `build/lib/` copy and legacy Fortline/NEXUS names in older docs | PARTIALLY RESOLVED | Cleanup |
+| P2 | Orphan-object sweep / bucket lifecycle rule | NOT STARTED | Ops task |
 
-| Severity | Finding | Status / evidence |
+## Evidence
+
+All commands run from the repository root with a virtualenv that has `pip install -e ".[dev]"`.
+
+| Check | Command | Result |
 |---|---|---|
-| Critical | Uploaded document bytes use local filesystem storage only. Render Free disk is ephemeral. | PARTIALLY RESOLVED. `S3Storage` is implemented with private object reads/writes/deletes, server-side encryption, health checks, authenticated streaming downloads, and fail-closed production settings. Real bucket upload/download/restart/recovery verification is BLOCKED pending provider credentials. |
-| High | Portline poll watermark is in process memory and each poll asks for at most 500 jobs. | RESOLVED locally. `integration_cursors` persists watermark, query start, page cursor, and poll count; pages are processed and committed before cursor advancement; 501-job/two-page and duplicate tests pass. Real Portline cursor semantics remain externally BLOCKED. |
-| High | External Portline and provider credentials were not independently verified in this audit. | BLOCKED. No secret values were printed or added. Run the external integration checklist after credentials are available. |
-| Medium | Browser tokens are held by the existing SPA token client rather than an HttpOnly cookie session. | PARTIAL. Existing authentication remains protected by JWT/RBAC; a cookie-session migration would be a separate compatibility change. |
-| Medium | In-memory rate limits are process-local. | PARTIAL. Safe for the documented single-instance deployment, insufficient as a multi-instance global limiter. |
-| Low | Historical evidence files and some technical comments retain Fortline/NEXUS names. | ACCEPTED / historical. Active API labels, bootstrap names, user-facing templates, README sections, and deployment guidance were updated; internal env/API identifiers remain unchanged intentionally. |
+| Lint | `ruff check app tests` | All checks passed |
+| Backend, SQLite | `python -m pytest -q -p no:cacheprovider --timeout=120` | **183 passed, 0 failed** (baseline before changes: 145) |
+| Backend, PostgreSQL 16.15, fresh DB | `TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:5544/maritera_test2 python -m pytest -q -p no:cacheprovider --timeout=180` | **183 passed, 0 failed** (first run with the old code: 144 passed, 1 failed, caused by a settings-cache test-isolation bug, fixed) |
+| Polling tests on PostgreSQL | `POLL_TEST_DATABASE_URL=<disposable pg url> python -m pytest -q tests/integration/test_portline_poll_cursor.py` | 10 passed |
+| Frontend (baseline, unchanged code) | `npm run typecheck`/`tsc --noEmit`, `vitest run`, `npm run build` | tsc clean; 6 files / 11 tests passed; build OK |
+| Migrations, fresh PG | `alembic upgrade head` | head `008_cursor_query_since`; `integration_cursors` columns: name, watermark, query_started_at, next_cursor, poll_count, updated_at, query_since, locked_until |
+| Downgrade/re-upgrade | `alembic downgrade 007_durable_integration_cursor`, `...006_portline_jobs_name`, `...005_portline_integration`, `alembic upgrade head` | all rc 0 |
+| Downgrade below 005 | `alembic downgrade 004_phase3_documents_jobs` | **FAILS**: `index "ix_jobs_status" does not exist`. Unsupported; restore from backup |
 
-## Changes made
+Note: `alembic` must be run so that the repository's own `app/` is imported (use `python -m alembic` from the repo root). The suite runs on PostgreSQL via `create_all`, so PostgreSQL test results do not prove the migration path; the migration path was verified separately (table above).
 
-- `app/core/config.py`: default active app name is MARITERA; production rejects default/empty secrets, demo mode, simulator mode, demo login, SQLite, non-S3 storage, `/tmp` storage, and missing S3 credentials.
-- `app/main.py`: FastAPI title, root response, and bootstrap display names are MARITERA.
-- `scripts/start_api.py`: production startup log identifies MARITERA and still runs Alembic before binding `$PORT`.
-- `render.yaml`: service names are MARITERA, demo flags are false, and the document path is an explicit deployment value instead of `/tmp`.
-- Active README, architecture, and Render deployment documentation now describe MARITERA and the persistent-storage release gate.
-- Added `tests/unit/test_production_config.py` covering safe production configuration and each fail-closed unsafe setting.
-- Added `app/storage/s3.py`, storage health output, authenticated object streaming, migration `007_durable_integration_cursor`, and pagination/restart regression tests.
-- Updated user-facing generated mapping, draft, investigation, journey, and scenario labels to MARITERA without renaming integration identifiers such as `fortline`, `portline`, or the existing environment variables.
+## What is simulated
 
-## Authentication and security
+moto is an S3 *simulator*. The Portline poll tests use fake clients. The carrier/customs/AIS/LLM features are simulations as before. None of these are real-provider evidence.
 
-Verified in code and tests: Argon2 password hashing, short-lived access JWT plus refresh token, admin/analyst/viewer RBAC, public health/readiness and login/refresh allow-list, signed Portline webhook with API key, timestamp and HMAC validation, idempotency validation, upload magic-byte/type/size checks, path traversal rejection, and production secret validation. The existing route-enumeration and role matrix tests remain in the suite.
+## Operator notes
 
-Production secrets must be supplied through the runtime secret store and rotated using the deployment provider. Never place database passwords, JWT/HMAC/API keys, or LLM keys in static-site variables or Git.
-
-## Database and migrations
-
-Alembic migrations are checked in and the Render entrypoint runs `alembic upgrade head` with bounded retries before Uvicorn. Migration `007_durable_integration_cursor` adds durable Portline progress and has a working downgrade. Fresh SQLite upgrade → downgrade to `006_portline_jobs_name` → upgrade passed. The Portline job table is `portline_jobs`; the legacy document worker table is `document_jobs`. SQLite is retained for tests only; production configuration now refuses SQLite.
-
-The application is explicitly single-tenant: tables do not have a tenant discriminator and production deployment must not be presented as multi-tenant isolation.
-
-## Documents and AI evidence
-
-Uploads are private behind authenticated routes and shipment access checks. Files are validated by signature, size, page count/pixel limits, and duplicate digest; document jobs have attempts, locks, status, and dead-letter failure states. PDFs with text are parsed; OCR is attempted for low-text pages. Structured invoice extraction is not claimed as complete.
-
-The deterministic rules, evidence citations, idempotent scans, fake-provider behavior, and prompt-injection regression coverage remain in place. Imported text is treated as data, not instructions. The assistant does not get write tools from the read-only investigation path.
-
-## Portline reliability
-
-MARITERA uses a transactional outbox, retry/backoff, circuit breaker, signed v1/v2 envelopes, inbound idempotency, schema validation, and on-demand/poll repair. The durable cursor is advanced only after a complete page; partial failures leave the last committed page boundary for retry, and an invalid cursor is restarted once before the error is raised. A real credentialed Portline lifecycle remains BLOCKED in this environment.
-
-## Simulated or unavailable capabilities
-
-The carrier simulator, customs/vessel/AIS evidence, seeded scenarios, fake LLM provider, simulated email approval, and demo data are explicitly simulations. They must not be described as live carrier, customs, AIS, email, or AI-provider integrations. If Portline is unavailable, the UI reports unavailable and does not fabricate a journey.
-
-## Fresh verification evidence
-
-### Backend
-
-Command:
-
-```text
-.venv\Scripts\python.exe -m pytest -q --timeout=60
-```
-
-Result:
-
-```text
-145 passed, 1 warning in 156.84s (0:02:36)
-```
-
-The warning is the existing Starlette/httpx deprecation warning. The first sandboxed attempt produced Windows `WinError 10013` loopback permission errors; rerunning with loopback permission produced the result above. No application failure was hidden.
-
-Focused post-cleanup command:
-
-```text
-.venv\Scripts\python.exe -m pytest -q tests/ai tests/test_phase3_documents.py tests/contract/test_portline_webhook.py tests/unit/test_production_config.py --timeout=60
-```
-
-Result: `22 passed, 1 warning in 34.99s`; the earlier focused run before the final cursor/provider adjustments was `12 passed`.
-
-### Frontend
-
-Commands:
-
-```text
-npm test -- --run
-npm run build
-npx tsc --noEmit
-```
-
-Results: `6 test files passed, 11 tests passed`; Vite build passed; TypeScript passed. Vite emitted only the existing large-chunk advisory (`index` approximately 689 kB minified).
-
-### Local Docker/runtime
-
-`docker build -t maritera-api-blocker-check .` passed and installed `boto3`. Existing local Docker Compose health evidence remains valid: Postgres, MARITERA API, web, document worker, and Portline services were running; the API and databases were healthy. Direct checks returned:
-
-```text
-GET http://localhost:8000/health -> 200
-{"status":"ok","document_worker":{"status":"running",...}}
-GET http://localhost:8000/ready -> 200
-{"status":"ready","database":"ok","document_worker":{"status":"running",...}}
-```
-
-Production configuration checks returned:
-
-```text
-SAFE_PRODUCTION_CONFIG MARITERA
-EPHEMERAL_STORAGE_REJECTED True
-```
-
-### CI / external deployment
-
-Not re-run against a remote provider in this audit. Render/Neon, a private S3-compatible bucket, and external Portline credentials require manual deployment verification. This is BLOCKED evidence, not a pass.
-
-## Release recommendation
-
-**NO-GO for production.** Local readiness is PASS and the code blockers are implemented. Before release: configure and verify a private S3-compatible bucket and restore drill, run the full PostgreSQL suite against a fresh database, and complete a real Render/Neon/Portline smoke test without exposing secrets.
-
-## Windows operator commands
-
-```cmd
-cd /d C:\Users\riddh\OneDrive\Desktop\Projects\Nexus_fde
-.venv\Scripts\activate.bat
-python -m pytest -q --timeout=60
-cd frontend
-npm ci
-npm test -- --run
-npx tsc --noEmit
-npm run build
-cd ..
-docker compose up --build
-```
-
-For a production-style local run, set `APP_ENV=production`, a Neon-style `DATABASE_URL`, non-default secrets, `DEMO_MODE=false`, `ENABLE_SIMULATOR=false`, `DEMO_LOGIN_ENABLED=false`, and a persistent `DOCUMENT_STORAGE_PATH`. The API binds `0.0.0.0` and uses `$PORT` through `scripts/start_api.py`.
+* Production env: `DOCUMENT_STORAGE_BACKEND=s3`, `DOCUMENT_STORAGE_BUCKET`, `DOCUMENT_STORAGE_ACCESS_KEY`, `DOCUMENT_STORAGE_SECRET_KEY`, optional `DOCUMENT_STORAGE_ENDPOINT`, `DOCUMENT_STORAGE_REGION`, `DOCUMENT_STORAGE_SSE`. Do not set `DOCUMENT_STORAGE_PATH`. The app refuses to start in production with incomplete S3 settings.
+* Probes: `GET /health` (200, `status` ok/degraded) and `GET /ready` (200 ready / 503 not ready). Bodies expose only backend and status.
+* Manual reconcile: `POST /api/v1/portline/poll-repair` (admin); a concurrent poll returns `skipped: poll_in_progress`. A stuck lease clears itself after 10 minutes.
+* Migrations: `python -m alembic upgrade head`. Rollback supported only to `005_portline_integration`.

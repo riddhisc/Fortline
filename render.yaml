@@ -28,8 +28,6 @@ services:
         sync: false
       - key: RUN_WORKERS_IN_PROCESS
         value: "true"
-      - key: DOCUMENT_STORAGE_PATH
-        sync: false
       - key: DOCUMENT_STORAGE_BACKEND
         value: s3
       - key: DOCUMENT_STORAGE_BUCKET
@@ -40,6 +38,8 @@ services:
         value: auto
       - key: DOCUMENT_STORAGE_ACCESS_KEY
         sync: false
+      - key: DOCUMENT_STORAGE_SSE
+        value: AES256
       - key: DOCUMENT_STORAGE_SECRET_KEY
         sync: false
       - key: DEMO_MODE
