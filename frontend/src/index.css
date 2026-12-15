@@ -106,7 +106,10 @@ textarea:focus-visible {
 .fortline-main { min-height: calc(100vh - 66px); }
 .brand-lockup { display: flex; align-items: center; gap: 11px; }
 .maritera-logo { display: block; width: min(190px, 100%); height: auto; }
-.maritera-logo-dark { width: 184px; }
+.maritera-logo-onlight, .maritera-logo-ondark { width: 184px; }
+.maritera-logo-ondark { display: none; }
+html[data-theme="dark"] .maritera-logo-onlight { display: none; }
+html[data-theme="dark"] .maritera-logo-ondark { display: block; }
 .brand-mark { position: relative; display: inline-block; width: 28px; height: 28px; border: 1px solid rgb(var(--accent) / .75); border-radius: 8px; transform: rotate(45deg); }
 .brand-mark::before, .brand-mark::after, .brand-mark span { content: ""; position: absolute; background: rgb(var(--accent)); }
 .brand-mark::before { width: 1px; height: 22px; left: 13px; top: 2px; }

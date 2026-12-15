@@ -114,6 +114,8 @@ class Settings(BaseSettings):
                 raise ValueError(
                     "Production cannot start with demo, simulator, SQLite, or ephemeral storage settings: "
                     + ", ".join(unsafe_flags)
+                    + ". For a demo or free-tier deployment set APP_ENV=demo (or staging); "
+                    "for real production disable the demo flags and configure the S3 document-storage variables."
                 )
         return self
     outbox_poll_interval_seconds: float = 2.0
