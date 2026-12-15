@@ -62,7 +62,7 @@ Set these in the Render API service. Values marked secret must be entered in Ren
 | `DOCUMENT_STORAGE_REGION` | provider region or `auto` | No |
 | `DOCUMENT_STORAGE_ACCESS_KEY` | provider access key | Yes |
 | `DOCUMENT_STORAGE_SECRET_KEY` | provider secret key | Yes |
-| `DOCUMENT_STORAGE_PATH` | unused with `s3`; local fallback only | No |
+| `DOCUMENT_STORAGE_SSE` | `AES256` (default), `aws:kms`, or `none` for providers that reject the header | No |
 | `DEMO_MODE` | `false` | No |
 | `LLM_PROVIDER` | `fake` | No |
 | `LLM_API_KEY` | blank when using `fake` | Yes |
@@ -99,7 +99,7 @@ Do not put API keys, JWT secrets, database passwords, or Portline secrets in sta
 
 ## Documents and free-tier behavior
 
-Production uses the private S3-compatible provider (`DOCUMENT_STORAGE_BACKEND=s3`). The bucket must be private, with least-privilege read/write/delete credentials stored as Render secrets. Uploads are validated before the object is written; authenticated downloads stream the object only after the existing shipment authorization check; deletion removes the database row and object through the same API operation. The API exposes storage status in `/health` and `/ready` without exposing credentials.
+Production uses the private S3-compatible provider (`DOCUMENT_STORAGE_BACKEND=s3`). The bucket must be private, with least-privilege read/write/delete credentials stored as Render secrets. Uploads are validated before the object is written; authenticated downloads stream the object only after the existing shipment authorization check; deletion removes the database row and object through the same API operation. Provider failures are reported as HTTP 503 `storage_unavailable` (never as "file missing"); an upload whose database transaction fails removes its object, and a delete removes the object only after the row deletion has committed. `/health` and `/ready` expose only `{backend, status}` (cached ~10 s); `/ready` returns HTTP 503 when storage is down. `DOCUMENT_STORAGE_PATH` is for the local backend (development/Docker) only and must not be set in production.
 
 The provider account and credentials are external prerequisites: create a private bucket, enable server-side encryption, restrict the service key to that bucket, and configure lifecycle retention/versioning according to your retention policy. Before release, verify upload/download/delete after an API restart, simulate a provider outage, and perform a restore drill from the provider's versioned backup. Existing local-storage records are not copied automatically; migrate them with a reviewed one-time script before switching a live deployment to S3.
 

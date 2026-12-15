@@ -126,3 +126,19 @@ def test_postgres_available_in_ci():
     engine = create_engine(url)
     with engine.connect() as connection:
         assert connection.execute(text("select 1")).scalar() == 1
+
+
+@pytest.fixture(autouse=True)
+def reset_storage_caches():
+    """Settings, the S3 client cache and the health cache must not leak between tests."""
+    import app.main as main_module
+    import app.storage.s3 as s3_module
+    from app.core.config import get_settings
+
+    get_settings.cache_clear()
+    s3_module._cached = None
+    main_module._STORAGE_CACHE.update(at=0.0, value=None)
+    yield
+    get_settings.cache_clear()
+    s3_module._cached = None
+    main_module._STORAGE_CACHE.update(at=0.0, value=None)

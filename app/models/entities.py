@@ -627,5 +627,7 @@ class IntegrationCursor(Base):
     watermark: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     query_started_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     next_cursor: Mapped[str | None] = mapped_column(String(512), nullable=True)
+    query_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    locked_until: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     poll_count: Mapped[int] = mapped_column(Integer, default=0)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)

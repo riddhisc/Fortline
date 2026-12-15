@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     document_storage_region: str = "auto"
     document_storage_access_key: str = ""
     document_storage_secret_key: str = ""
+    document_storage_sse: str = "AES256"  # "none" for providers that reject SSE headers; or "aws:kms"
     worker_lock_seconds: int = 300
     worker_poll_seconds: float = 1.0
     worker_stage_timeout_seconds: int = 120

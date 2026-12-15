@@ -185,6 +185,7 @@ class PortlineClient:
                         code="portline_request_failed",
                         message=f"Portline rejected {method} {path} with {resp.status_code}: {resp.text[:300]}",
                         status=502,
+                        details={"upstream_status": resp.status_code},
                     )
 
                 resp.raise_for_status()

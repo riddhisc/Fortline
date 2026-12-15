@@ -70,19 +70,31 @@ def document_worker_status() -> dict:
             updated_at = datetime.fromisoformat(updated_at.replace("Z", "+00:00"))
         age = (datetime.now(UTC) - updated_at).total_seconds() if updated_at else None
         return {"status": row.status if age is None or age < 30 else "stale", "message": row.message, "updated_at": updated_at.isoformat() if updated_at else None}
-    except Exception as exc:
-        return {"status": "error", "message": f"Unable to read document worker state: {exc}", "updated_at": None}
+    except Exception:
+        return {"status": "error", "message": "Unable to read document worker state.", "updated_at": None}
     finally:
         session.close()
 
 
+_STORAGE_CACHE: dict = {"at": 0.0, "value": None}
+_STORAGE_TTL = 10.0
+
+
 def storage_status() -> dict:
+    """Storage health, cached briefly so probes cannot hammer the provider. No internals are exposed."""
+    now = time.monotonic()
+    cached = _STORAGE_CACHE["value"]
+    if cached is not None and now - _STORAGE_CACHE["at"] < _STORAGE_TTL:
+        return cached
     try:
         from app.storage.local import get_storage
 
-        return get_storage().health()
-    except Exception as exc:
-        return {"backend": get_settings().document_storage_backend, "status": "error", "message": str(exc)}
+        value = get_storage().health()
+    except Exception:
+        logging.getLogger(__name__).exception("storage health check failed")
+        value = {"backend": get_settings().document_storage_backend, "status": "error"}
+    _STORAGE_CACHE.update(at=now, value=value)
+    return value
 
 
 def _run_outbox_once(session_factory, client) -> None:
@@ -242,7 +254,7 @@ def public_health() -> dict:
 
 
 @app.get("/ready", include_in_schema=False)
-def public_ready() -> dict:
+def public_ready():
     session = get_session_factory()()
     try:
         from sqlalchemy import text
@@ -250,6 +262,7 @@ def public_ready() -> dict:
         session.execute(text("select 1"))
         worker = document_worker_status()
         storage = storage_status()
-        return {"status": "ready" if storage["status"] == "ok" else "not_ready", "database": "ok", "document_worker": worker, "storage": storage}
+        body = {"status": "ready" if storage["status"] == "ok" else "not_ready", "database": "ok", "document_worker": worker, "storage": storage}
+        return JSONResponse(body, status_code=200 if body["status"] == "ready" else 503)
     finally:
         session.close()

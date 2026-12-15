@@ -9,7 +9,8 @@ from datetime import UTC, datetime, timedelta
 from pathlib import Path
 from typing import Any
 
-from sqlalchemy import or_, select
+from sqlalchemy import or_, select, update
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -329,6 +330,8 @@ _POLL_STATE: dict[str, Any] = {"watermark": None, "polls": 0}
 FULL_RECONCILE_EVERY = 30
 POLL_OVERLAP = timedelta(minutes=2)
 POLL_PAGE_LIMIT = 500
+POLL_LEASE = timedelta(minutes=10)
+CURSOR_NAME = "portline_jobs"
 
 
 def poll_repair_portline_jobs(
@@ -340,10 +343,6 @@ def poll_repair_portline_jobs(
     """Poll Portline for jobs and ingest any missing events without duplicates."""
     client = client or PortlineClient()
     started = datetime.now(UTC)
-    repaired_jobs = 0
-    ingested_events = 0
-    created_jobs = 0
-    jobs_inspected = 0
 
     # Preserve the small pure-call compatibility path; production workers always pass a session.
     if session is None:
@@ -355,21 +354,71 @@ def poll_repair_portline_jobs(
         _POLL_STATE["watermark"] = started
         return {"jobs_inspected": len(jobs_response or []), "jobs_repaired": 0, "events_ingested": 0, "jobs_created": 0}
 
-    cursor_row = session.get(IntegrationCursor, "portline_jobs")
-    if cursor_row is None:
-        cursor_row = IntegrationCursor(name="portline_jobs", updated_at=started)
-        session.add(cursor_row)
-        session.flush()
+    if not _acquire_poll_lease(session, started):
+        logger.info("portline poll skipped: another poll holds the lease")
+        return {"jobs_inspected": 0, "jobs_repaired": 0, "events_ingested": 0, "jobs_created": 0, "skipped": "poll_in_progress"}
+    try:
+        stats = _poll_locked(session, client, updated_since, full, started)
+    finally:
+        session.rollback()  # discard any half-finished page; committed pages stay durable
+        _release_poll_lease(session)
+    return stats
+
+
+def _acquire_poll_lease(session: Session, now: datetime) -> bool:
+    """Atomic lease so a worker poll and a manual ``POST /poll-repair`` never interleave."""
+    if session.get(IntegrationCursor, CURSOR_NAME) is None:
+        try:
+            with session.begin_nested():
+                session.add(IntegrationCursor(name=CURSOR_NAME, updated_at=now))
+        except IntegrityError:
+            pass  # another process created it first
+        session.commit()
+    claimed = session.execute(
+        update(IntegrationCursor)
+        .where(IntegrationCursor.name == CURSOR_NAME,
+               or_(IntegrationCursor.locked_until.is_(None), IntegrationCursor.locked_until < now))
+        .values(locked_until=now + POLL_LEASE)
+    ).rowcount
+    session.commit()
+    return claimed == 1
+
+
+def _release_poll_lease(session: Session) -> None:
+    session.execute(update(IntegrationCursor).where(IntegrationCursor.name == CURSOR_NAME).values(locked_until=None))
+    session.commit()
+
+
+def _is_invalid_cursor(exc: AppError) -> bool:
+    """Only a definite partner rejection (HTTP 400/404/410/422) invalidates a stored cursor.
+
+    Outages (5xx, timeouts, open circuit breaker) must NOT discard durable progress.
+    """
+    if isinstance(exc, CircuitBreakerOpenError):
+        return False
+    return (exc.details or {}).get("upstream_status") in {400, 404, 410, 422}
+
+
+def _poll_locked(session: Session, client: PortlineClient, updated_since: datetime | None, full: bool, started: datetime) -> dict[str, Any]:
+    repaired_jobs = ingested_events = created_jobs = jobs_inspected = 0
+    truncated = False
+    cursor_row = session.get(IntegrationCursor, CURSOR_NAME)
+    session.refresh(cursor_row)
     cursor_row.poll_count += 1
+    resumed = bool(cursor_row.next_cursor) and not full
     if full:
         cursor_row.next_cursor = None
+    if resumed:
+        # Continue the ORIGINAL query: same updated_since, same start time (becomes the watermark).
+        updated_since = cursor_row.query_since
+        query_started = cursor_row.query_started_at or started
+    else:
+        if updated_since is None and not full and cursor_row.watermark is not None and cursor_row.poll_count % FULL_RECONCILE_EVERY != 0:
+            updated_since = cursor_row.watermark - POLL_OVERLAP
+        query_started = started
+        cursor_row.query_since = updated_since
         cursor_row.query_started_at = started
-    elif cursor_row.next_cursor:
-        updated_since = cursor_row.query_started_at
-    elif updated_since is None and cursor_row.watermark is not None and cursor_row.poll_count % FULL_RECONCILE_EVERY != 0:
-        updated_since = cursor_row.watermark - POLL_OVERLAP
-    if cursor_row.query_started_at is None:
-        cursor_row.query_started_at = started
+        cursor_row.next_cursor = None
 
     next_cursor = cursor_row.next_cursor
     cursor_reset_attempted = False
@@ -379,15 +428,16 @@ def poll_repair_portline_jobs(
             kwargs["cursor"] = next_cursor
         try:
             jobs_response = client.get_jobs(**kwargs)
-        except AppError:
-            if next_cursor and not cursor_reset_attempted:
-                # A partner may expire cursors. Restart the same bounded query; if the
-                # partner is actually unavailable, the second call raises to the worker.
+        except AppError as exc:
+            if next_cursor and not cursor_reset_attempted and _is_invalid_cursor(exc):
+                # The partner explicitly rejected the cursor: restart the same bounded query.
                 cursor_reset_attempted = True
                 next_cursor = None
                 cursor_row.next_cursor = None
                 session.commit()
                 continue
+            # Outage / unknown error: keep the durable cursor so the next poll resumes here.
+            session.commit()
             raise
         job_items = jobs_response if isinstance(jobs_response, list) else jobs_response.get("items", [])
         jobs_inspected += len(job_items)
@@ -403,13 +453,24 @@ def poll_repair_portline_jobs(
                 repaired_jobs += 1
         next_cursor = None if isinstance(jobs_response, list) else (jobs_response.get("next_cursor") or jobs_response.get("nextCursor"))
         if next_cursor:
-            # The boundary is durable only after this entire page is processed.
+            # The boundary becomes durable only after this entire page is processed.
             cursor_row.next_cursor = next_cursor
+            cursor_row.locked_until = datetime.now(UTC) + POLL_LEASE
             session.commit()
             continue
+        if isinstance(jobs_response, list) and len(job_items) >= POLL_PAGE_LIMIT:
+            # A bare list of exactly `limit` items with no cursor may be truncated by the partner.
+            # Advancing the watermark could permanently skip older changes, so keep it.
+            truncated = True
+            logger.warning("portline poll returned a full page without a cursor; watermark not advanced")
         cursor_row.next_cursor = None
         cursor_row.query_started_at = None
-        cursor_row.watermark = started
+        cursor_row.query_since = None
+        if not truncated:
+            cursor_row.watermark = query_started
         session.commit()
         break
-    return {"jobs_inspected": jobs_inspected, "jobs_repaired": repaired_jobs, "events_ingested": ingested_events, "jobs_created": created_jobs}
+    stats = {"jobs_inspected": jobs_inspected, "jobs_repaired": repaired_jobs, "events_ingested": ingested_events, "jobs_created": created_jobs}
+    if truncated:
+        stats["truncated"] = True
+    return stats

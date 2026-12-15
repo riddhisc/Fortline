@@ -52,7 +52,7 @@ Defined in `.env` / `.env.example` and `app/core/config.py`:
 | `CORS_ORIGINS` | `http://localhost:5173,http://127.0.0.1:5173` | Allowed frontend origins |
 | `SYNC_BACKOFF_SECONDS` | `0.4` | Carrier sync retry backoff |
 | `SYNC_TIMEOUT_SECONDS` | `1.0` | Carrier sync HTTP timeout |
-| `DOCUMENT_STORAGE_PATH` | `./storage/documents` | Local document storage directory |
+| `DOCUMENT_STORAGE_PATH` | `./storage/documents` | Local document storage directory (local backend / development only; production uses the S3 variables) |
 | `MAX_UPLOAD_MB` | `10` | Max document upload size |
 | `MAX_PAGES` | `20` | Max PDF pages |
 | `MAX_IMAGE_PIXELS` | `40000000` | Max image pixel count |

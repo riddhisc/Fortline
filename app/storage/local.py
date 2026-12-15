@@ -32,13 +32,13 @@ class LocalStorage:
 
     def health(self) -> dict:
         self.root.mkdir(parents=True, exist_ok=True)
-        return {"backend": "local", "status": "ok", "root": str(self.root)}
+        return {"backend": "local", "status": "ok"}
 
 
 def get_storage():
     settings = get_settings()
     if settings.document_storage_backend.lower() == "s3":
-        from app.storage.s3 import S3Storage
+        from app.storage.s3 import cached_s3_storage
 
-        return S3Storage()
+        return cached_s3_storage()
     return LocalStorage()
