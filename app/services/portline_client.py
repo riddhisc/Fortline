@@ -137,8 +137,12 @@ class PortlineClient:
         params: dict[str, Any] | None = None,
         request_id: str | None = None,
         idempotency_key: str | None = None,
-    ) -> dict[str, Any]:
-        """Send an authenticated, signed, resilient HTTP request to Portline."""
+        want_headers: bool = False,
+    ) -> Any:
+        """Send an authenticated, signed, resilient HTTP request to Portline.
+
+        With ``want_headers`` the result is ``(body, response_headers)``.
+        """
         if not self.circuit_breaker.can_execute():
             raise CircuitBreakerOpenError(
                 f"Circuit breaker is OPEN. Fast-failing call to {method} {path}"
@@ -190,9 +194,8 @@ class PortlineClient:
 
                 resp.raise_for_status()
                 self.circuit_breaker.record_success()
-                if resp.content:
-                    return resp.json()
-                return {}
+                body = resp.json() if resp.content else {}
+                return (body, resp.headers) if want_headers else body
 
             except (httpx.TimeoutException, httpx.TransportError, httpx.HTTPStatusError) as exc:
                 last_error = exc
@@ -233,7 +236,8 @@ class PortlineClient:
         limit: int = 50,
         cursor: str | None = None,
     ) -> list[dict[str, Any]] | dict[str, Any]:
-        params: dict[str, Any] = {"limit": limit}
+        # sort=updated_asc asks Portline for stable keyset pagination (older Portlines ignore it).
+        params: dict[str, Any] = {"limit": limit, "sort": "updated_asc"}
         if updated_since:
             if isinstance(updated_since, datetime):
                 if updated_since.tzinfo is None:
@@ -247,7 +251,12 @@ class PortlineClient:
             params["kind"] = kind  # Portline's contract names this filter "kind"
         if cursor:
             params["cursor"] = cursor
-        return self.request("GET", "/api/jobs", params=params)
+        body, headers = self.request("GET", "/api/jobs", params=params, want_headers=True)
+        next_cursor = headers.get("x-next-cursor")
+        if isinstance(body, list) and (next_cursor or headers.get("x-pagination") == "keyset"):
+            # Portline supports keyset pagination: a page without a cursor is the complete last page.
+            return {"items": body, "next_cursor": next_cursor}
+        return body
 
     def get_job(self, job_ref: str) -> dict[str, Any]:
         return self.request("GET", f"/api/jobs/{job_ref}")

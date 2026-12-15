@@ -64,16 +64,21 @@ def upgrade() -> None:
             fp = md5(f"{r_id}{ev or ''}".encode()).hexdigest()
             bind.execute(text("UPDATE exceptions SET fingerprint=:fp WHERE id=:id"), {"fp": fp, "id": str(r_id)})
     bind.execute(text("UPDATE exceptions SET status='auto_resolved' WHERE status='resolved'"))
-    op.create_index("ix_exceptions_status_severity", "exceptions", ["status", "severity"])
-    op.create_index("ix_exceptions_shipment_detected", "exceptions", ["shipment_id", "detected_at"])
-    op.create_index(
-        "uq_exceptions_active_fingerprint",
-        "exceptions",
-        ["shipment_id", "rule_code", "fingerprint"],
-        unique=True,
-        postgresql_where=text("status NOT IN ('resolved', 'auto_resolved', 'dismissed')"),
-        sqlite_where=text("status NOT IN ('resolved', 'auto_resolved', 'dismissed')"),
-    )
+    # On a fresh database migration 001 (create_all) already built these from the ORM models.
+    existing_indexes = {i["name"] for i in inspect(bind).get_indexes("exceptions")}
+    if "ix_exceptions_status_severity" not in existing_indexes:
+        op.create_index("ix_exceptions_status_severity", "exceptions", ["status", "severity"])
+    if "ix_exceptions_shipment_detected" not in existing_indexes:
+        op.create_index("ix_exceptions_shipment_detected", "exceptions", ["shipment_id", "detected_at"])
+    if "uq_exceptions_active_fingerprint" not in existing_indexes:
+        op.create_index(
+            "uq_exceptions_active_fingerprint",
+            "exceptions",
+            ["shipment_id", "rule_code", "fingerprint"],
+            unique=True,
+            postgresql_where=text("status NOT IN ('resolved', 'auto_resolved', 'dismissed')"),
+            sqlite_where=text("status NOT IN ('resolved', 'auto_resolved', 'dismissed')"),
+        )
     if bind.dialect.name == "postgresql":
         op.create_check_constraint("ck_exceptions_scope", "exceptions", "scope IN ('shipment','document','cross')")
         op.create_check_constraint("ck_exceptions_severity", "exceptions", "severity IN ('low','medium','high','critical')")

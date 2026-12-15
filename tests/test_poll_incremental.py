@@ -22,7 +22,8 @@ def test_first_poll_is_full_then_incremental_then_periodic_full(monkeypatch):
     assert since[1] is not None        # then only what changed recently
     assert since[2] is None            # every 3rd poll re-checks everything
     assert since[3] is not None
-    assert all(c[1] == 500 for c in client.calls)
+    from app.services.portline_outbox import POLL_PAGE_LIMIT
+    assert all(c[1] == POLL_PAGE_LIMIT for c in client.calls)
 
 
 def test_explicit_full_ignores_the_watermark(monkeypatch):
