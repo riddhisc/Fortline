@@ -23,6 +23,13 @@ class Settings(BaseSettings):
     jwt_algorithm: str = "HS256"
     access_token_minutes: int = 30
     refresh_token_days: int = 7
+    # Refresh-token hardening (see docs/AUTH_HARDENING.md). The cookie is set in addition to the
+    # JSON body tokens, so existing clients keep working until the SPA switches over.
+    refresh_cookie_name: str = "maritera_refresh"
+    refresh_cookie_samesite: str = "lax"  # "none" only for a cross-site SPA; requires Secure
+    refresh_cookie_secure: bool | None = None  # None: secure in production
+    auth_allow_legacy_refresh: bool = True  # accept pre-rotation refresh tokens once, then upgrade them
+    auth_refresh_reuse_grace_seconds: int = 10
     enable_simulator: bool = True
     bootstrap_admin_email: str = "admin@nexus.local"
     bootstrap_admin_password: str = "nexus-admin"

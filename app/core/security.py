@@ -27,11 +27,11 @@ def verify_password(password: str, password_hash: str) -> bool:
         return False
 
 
-def create_token(user: User, token_type: str, lifetime: timedelta) -> str:
+def create_token(user: User, token_type: str, lifetime: timedelta, extra: dict | None = None) -> str:
     now = datetime.now(UTC)
     return jwt.encode(
         {"sub": str(user.id), "email": user.email, "role": user.role, "type": token_type,
-         "iat": now, "exp": now + lifetime},
+         "iat": now, "exp": now + lifetime, **(extra or {})},
         get_settings().jwt_secret_key,
         algorithm=get_settings().jwt_algorithm,
     )

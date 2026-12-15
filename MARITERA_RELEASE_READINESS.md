@@ -15,7 +15,7 @@ A restricted staging/pilot deployment is reasonable once the P1 items below are 
 | P0 | Real Maritera–Portline staging lifecycle incl. HMAC v2 and replay | BLOCKED | Deployed Portline staging URL, keys and secrets (checklist §B) |
 | P0 | Portline pagination shipped in the Portline repo (opt-in keyset) but not deployed or tested on staging | PARTIALLY RESOLVED | Deploy the Portline change; test on staging |
 | P0 | Portline limits Maritera to 120 requests/min per key; backfill is about 100 jobs/min because each job needs an events call | NOT STARTED | Bulk events endpoint or higher limit for the Maritera key |
-| P1 | Refresh token in `localStorage`, no rotation/revocation | NOT STARTED | Implement migration plan in the blocker-resolution doc §5 if real users sign in |
+| P1 | SPA still keeps tokens in `localStorage` (backend rotation/revocation/cookie done) | PARTIALLY RESOLVED | Hosting on one parent domain, then switch the SPA (`docs/AUTH_HARDENING.md`) |
 | P1 | Downgrade below 005 unsupported; CI migration job added but not yet run on GitHub | PARTIALLY RESOLVED | Confirm the first green CI run |
 | P1 | Render free tier: cold starts, in-process workers, single instance | Accepted risk | Paid always-on instance for real use |
 | P2 | Rate limiter process-local | PARTIALLY RESOLVED | Valkey/Redis only if scaling beyond one instance |
@@ -30,12 +30,12 @@ All commands run from the repository root with a virtualenv that has `pip instal
 | Check | Command | Result |
 |---|---|---|
 | Lint | `ruff check app tests` | All checks passed |
-| Backend, SQLite | `python -m pytest -q -p no:cacheprovider --timeout=120` | **183 passed, 0 failed** (baseline before changes: 145) |
-| Backend, PostgreSQL 16.15, fresh DB | `TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:5544/maritera_test2 python -m pytest -q -p no:cacheprovider --timeout=180` | **183 passed, 0 failed** (first run with the old code: 144 passed, 1 failed, caused by a settings-cache test-isolation bug, fixed) |
+| Backend, SQLite | `python -m pytest -q -p no:cacheprovider --timeout=120` | **195 passed, 0 failed** (baseline before changes: 145) |
+| Backend, PostgreSQL 16.15, fresh DB | `TEST_DATABASE_URL=postgresql+psycopg://postgres@127.0.0.1:5544/maritera_test2 python -m pytest -q -p no:cacheprovider --timeout=180` | **195 passed, 0 failed** (first run with the old code: 144 passed, 1 failed, caused by a settings-cache test-isolation bug, fixed) |
 | Polling page size | POLL_PAGE_LIMIT is now 100 (was 500) | see blocker doc §2 |
 | Polling tests on PostgreSQL | `POLL_TEST_DATABASE_URL=<disposable pg url> python -m pytest -q tests/integration/test_portline_poll_cursor.py` | 10 passed |
 | Frontend (baseline, unchanged code) | `npm run typecheck`/`tsc --noEmit`, `vitest run`, `npm run build` | tsc clean; 6 files / 11 tests passed; build OK |
-| Migrations, fresh PG | `alembic upgrade head` | head `008_cursor_query_since`; `integration_cursors` columns: name, watermark, query_started_at, next_cursor, poll_count, updated_at, query_since, locked_until |
+| Migrations, fresh PG | `alembic upgrade head` | head `009_refresh_tokens`; `integration_cursors` columns: name, watermark, query_started_at, next_cursor, poll_count, updated_at, query_since, locked_until |
 | Downgrade/re-upgrade | `alembic downgrade 007_durable_integration_cursor`, `...006_portline_jobs_name`, `...005_portline_integration`, `alembic upgrade head` | all rc 0 |
 | Migration script | `DATABASE_URL=<disposable pg url> python scripts/check_migrations.py` | upgrade, 0 drift, downgrade to 005, re-upgrade: OK |
 | Downgrade below 005 | `alembic downgrade 004_phase3_documents_jobs` | **FAILS**: `index "ix_jobs_status" does not exist`. Unsupported; restore from backup |

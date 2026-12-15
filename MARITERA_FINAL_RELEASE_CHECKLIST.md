@@ -5,13 +5,14 @@ Status labels: RESOLVED / PARTIALLY RESOLVED / BLOCKED / NOT STARTED. Nothing is
 ## Automated
 
 - [x] RESOLVED Lint clean (`ruff check app tests`)
-- [x] RESOLVED Backend suite on SQLite: 183 passed
-- [x] RESOLVED Backend suite on fresh PostgreSQL 16.15: 183 passed
-- [x] RESOLVED Migrations upgrade from empty DB to `008_cursor_query_since`; downgrade/re-upgrade 008→005→008
+- [x] RESOLVED Backend suite on SQLite: 195 passed
+- [x] RESOLVED Backend suite on fresh PostgreSQL 16.15: 195 passed
+- [x] RESOLVED Migrations upgrade from empty DB to `009_refresh_tokens`; downgrade/re-upgrade 009→005→009
 - [x] RESOLVED Migration script and CI job added (`scripts/check_migrations.py`); first GitHub run still to be confirmed
 - [x] RESOLVED S3 code paths (moto): privacy, SSE, error classification, key validation, orphan cleanup, fail-closed config
 - [x] RESOLVED Polling: resume, outage, invalid cursor, lease, truncation, restart (SQLite + PostgreSQL)
-- [ ] NOT STARTED Refresh-cookie/rotation/revocation
+- [x] RESOLVED Backend refresh rotation, reuse detection, logout revocation, cookie and origin checks (12 tests)
+- [ ] NOT STARTED SPA switch to in-memory access token + cookie
 - [ ] PARTIALLY RESOLVED Rate limiting (single instance only)
 
 ## A. Manual S3 verification (BLOCKED: needs a real bucket)
