@@ -139,3 +139,18 @@ docker run --rm -e PORT=8088 -e DATABASE_URL=postgresql://... fortline-api
 ```
 
 For the complete final verification commands, use the focused and full-suite commands recorded in the final report. Never paste secret values into logs or screenshots.
+
+## Demo (free-tier) deployment vs production
+
+The production gate refuses to start when `APP_ENV=production` is combined with `DEMO_MODE`, `ENABLE_SIMULATOR`, `DEMO_LOGIN_ENABLED`, a `/tmp` document path, a non-S3 storage backend or missing S3 credentials. That is intentional and is not bypassed.
+
+For a demo on the free tier without S3, set these in the Render dashboard instead:
+
+| Variable | Value |
+|---|---|
+| `APP_ENV` | `demo` |
+| `RATE_LIMIT_ENABLED` | `true` |
+| `REFRESH_COOKIE_SECURE` | `true` |
+| `DEMO_MODE` / `ENABLE_SIMULATOR` / `DEMO_LOGIN_ENABLED` | as needed for the demo |
+
+Files stored under `DOCUMENT_STORAGE_PATH` on Render's free tier are lost on every restart. For real production keep `APP_ENV=production`, set the three demo flags to `false` and configure the S3 variables listed above.

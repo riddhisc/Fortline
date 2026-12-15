@@ -61,7 +61,8 @@ export function App() {
     <div className="fortline-shell maritera-shell flex min-h-screen">
       <aside className="fortline-sidebar hidden w-64 shrink-0 flex-col p-5 text-fg/90 md:flex">
         <div className="brand-lockup px-2">
-          <img className="maritera-logo maritera-logo-dark" src="/brand/maritera-logo-dark.svg" alt="MARITERA" />
+          <img className="maritera-logo maritera-logo-onlight" src="/brand/maritera-logo.svg" alt="MARITERA" />
+          <img className="maritera-logo maritera-logo-ondark" src="/brand/maritera-logo-dark.svg" alt="" aria-hidden="true" />
         </div>
         <div className="mt-10 px-2 text-[10px] font-semibold uppercase tracking-[0.2em] text-muted">Workspace</div>
         <nav className="mt-3 flex flex-col gap-1" aria-label="Primary">
