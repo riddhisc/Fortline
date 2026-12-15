@@ -8,7 +8,7 @@ Status labels: RESOLVED / PARTIALLY RESOLVED / BLOCKED / NOT STARTED. Nothing is
 - [x] RESOLVED Backend suite on SQLite: 183 passed
 - [x] RESOLVED Backend suite on fresh PostgreSQL 16.15: 183 passed
 - [x] RESOLVED Migrations upgrade from empty DB to `008_cursor_query_since`; downgrade/re-upgrade 008→005→008
-- [ ] PARTIALLY RESOLVED Migration path in CI on PostgreSQL (not configured)
+- [x] RESOLVED Migration script and CI job added (`scripts/check_migrations.py`); first GitHub run still to be confirmed
 - [x] RESOLVED S3 code paths (moto): privacy, SSE, error classification, key validation, orphan cleanup, fail-closed config
 - [x] RESOLVED Polling: resume, outage, invalid cursor, lease, truncation, restart (SQLite + PostgreSQL)
 - [ ] NOT STARTED Refresh-cookie/rotation/revocation
@@ -49,7 +49,8 @@ Run in order and record request ids, event ids and timestamps for each:
 ## C. Pre-launch gates
 
 - [ ] BLOCKED A and B signed off
-- [ ] BLOCKED Portline pagination shipped
+- [ ] PARTIALLY RESOLVED Portline keyset pagination written and tested; deploy Portline and re-test on staging
+- [ ] NOT STARTED Portline rate limit / bulk events for backfill
 - [ ] NOT STARTED Decide and schedule auth hardening (pre-launch if real customers)
 - [ ] NOT STARTED `HMAC_REQUIRE_V2=true`
 - [ ] NOT STARTED Paid always-on Render instance; keep exactly 1 instance unless Valkey rate limiting is added

@@ -9,11 +9,13 @@ from sqlalchemy import (
     DateTime,
     FetchedValue,
     ForeignKey,
+    Index,
     Integer,
     Numeric,
     String,
     Text,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import Mapped, mapped_column, relationship
@@ -277,8 +279,20 @@ class IngestError(Base):
     source_file: Mapped[SourceFile] = relationship(back_populates="errors")
 
 
+_ACTIVE_EXCEPTION = text("status NOT IN ('resolved', 'auto_resolved', 'dismissed')")
+
+
 class ShipmentException(Base):
     __tablename__ = "exceptions"
+    # Declared here as well as in migration 003 so create_all and Alembic produce the same schema.
+    __table_args__ = (
+        Index("ix_exceptions_status_severity", "status", "severity"),
+        Index("ix_exceptions_shipment_detected", "shipment_id", "detected_at"),
+        Index(
+            "uq_exceptions_active_fingerprint", "shipment_id", "rule_code", "fingerprint",
+            unique=True, postgresql_where=_ACTIVE_EXCEPTION, sqlite_where=_ACTIVE_EXCEPTION,
+        ),
+    )
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     shipment_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("shipments.id"), index=True)
     rule_code: Mapped[str] = mapped_column(String(64), index=True)

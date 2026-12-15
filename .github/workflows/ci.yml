@@ -32,9 +32,14 @@ jobs:
         run: ruff check app tests
       - name: Contract freshness
         run: python scripts/sync-portline-contract.py --check
-      - name: Pytest
+      - name: Migrations on fresh PostgreSQL (upgrade, drift check, rollback to 005, re-upgrade)
         env:
           DATABASE_URL: postgresql+psycopg://nexus:nexus@localhost:5432/nexus
+        run: python scripts/check_migrations.py
+      - name: Pytest on PostgreSQL
+        env:
+          # conftest reads TEST_DATABASE_URL and isolates every test in its own schema.
+          TEST_DATABASE_URL: postgresql+psycopg://nexus:nexus@localhost:5432/nexus
           API_KEY: test-key
           DEMO_MODE: "true"
           LLM_PROVIDER: fake

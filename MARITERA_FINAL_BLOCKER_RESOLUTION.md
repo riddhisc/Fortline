@@ -12,8 +12,8 @@ Labels: RESOLVED = implemented + verified; PARTIALLY RESOLVED = implemented, ver
 | 1 | S3 document storage: code correctness, error handling, key validation, orphan cleanup | RESOLVED (code + moto tests) |
 | 1b | S3 against a real bucket (private bucket, restart, outage, backup/restore) | BLOCKED (no credentials) |
 | 2 | Durable polling: resume, outage, invalid cursor, concurrency, restart | RESOLVED (tests on SQLite and PostgreSQL) |
-| 2b | Pagination > 500 against **real Portline** | BLOCKED: Portline `GET /api/jobs` has no cursor; needs a change in the Portline repo |
-| 3 | Fresh PostgreSQL: migrations from scratch + full suite | PARTIALLY RESOLVED |
+| 2b | Pagination > 500 against Portline | PARTIALLY RESOLVED: Portline now has opt-in keyset pagination (separate repo change, see §2); verified in a LOCAL two-process simulation, not on a deployed Portline |
+| 3 | Fresh PostgreSQL: migrations from scratch + full suite | RESOLVED for upgrade, drift, rollback to 005 and the suite; rollback below 005 unsupported |
 | 4 | Real Maritera–Portline staging lifecycle | BLOCKED (no staging) |
 | 5 | SPA token storage / refresh cookies / rotation / revocation | NOT STARTED (recommended pre-launch for a public launch) |
 | 6 | Rate limiting multi-instance | PARTIALLY RESOLVED (safe for single instance only) |
@@ -55,7 +55,11 @@ Review of `007_durable_integration_cursor` and `poll_repair_portline_jobs` found
 
 Tests: `tests/integration/test_portline_poll_cursor.py` now 10 tests (501-job pagination, duplicate page idempotency, outage keeps cursor + resume uses original `updated_since` + watermark, circuit-open keeps cursor, invalid cursor restarts once, mid-run failure does not advance the watermark, truncation, short list advances, lease skip/takeover, cursor survives engine reset = restart). They pass on SQLite and, with `POLL_TEST_DATABASE_URL`, on PostgreSQL 16.
 
-**Important external gap (BLOCKED):** Portline `GET /api/jobs` returns a plain list with no cursor or `next_cursor`. The pagination code is proven only against test doubles. Against real Portline only the 500 newest-created jobs are visible per poll. Portline needs keyset pagination (e.g. `?cursor=` over `(updated_at,id)` returning `{items,next_cursor}`); Maritera already accepts both shapes. Known performance note: one extra HTTP call per job per poll (N+1).
+**Portline pagination (PARTIALLY RESOLVED).** Portline's `GET /api/jobs` previously returned a plain list capped at 500 with no cursor. In the Portline repo I added opt-in keyset pagination: `?sort=updated_asc&cursor=...` orders by `(updated_at, job_ref)`, returns the next cursor in an `X-Next-Cursor` header and always sends `X-Pagination: keyset`. The body is still a plain list and the default order is unchanged, so existing callers are unaffected. Maritera's client requests `sort=updated_asc` and turns the headers into `{items, next_cursor}`; an older Portline that ignores `sort` still hits the truncation guard. Portline tests: 7 new, 146 passed / 1 skipped in total, plus the new tests on PostgreSQL.
+
+**LOCAL two-process simulation (not staging).** Real Portline API process (SQLite, 1,200 seeded jobs) and the real Maritera client/poller (SQLite), run on one machine:
+* With Portline's per-key limit raised: a full poll read all 1,200 jobs in 12 pages (about 26 s), Maritera stored 1,200, the cursor ended empty, the next poll inspected 0, and a wrong HMAC secret was rejected with 401 `signature_mismatch`.
+* With Portline's **default limit (120 requests/min per API key)**: each job costs one extra events call, so a backfill is rate-limited. Observed: the poll aborted with 429 after about 118 calls, kept the durable cursor, and each later poll (one per minute) added about 100 jobs (119, then 219, then 319). It resumes correctly, but a 1,200-job backfill needs about 12 minutes of polls, and outbound traffic shares the same 120/min budget. Maritera's page size is now 100 so a page fits in the budget. **Recommended follow-up:** a bulk events endpoint in Portline (or a higher limit for the Maritera client) before production volumes.
 
 ## 3. PostgreSQL (PARTIALLY RESOLVED)
 
@@ -64,12 +68,13 @@ Server: PostgreSQL 16.15, UTF-8 cluster, fresh databases. Commands and results a
 * `alembic upgrade head` on an empty DB → head `008_cursor_query_since`, `integration_cursors` has the 8 expected columns.
 * Downgrade 008→007→006→005 and re-upgrade to head: OK.
 * **Downgrade below 005 FAILS** (`DROP INDEX ix_jobs_status ... does not exist`; earlier `ix_legs_job_seq`). Root cause: migration `001_initial` builds the *current* ORM schema with `create_all`, so on a fresh database later migrations are no-ops on upgrade but their downgrades assume incremental history. I made the `ix_legs_job_seq` drop idempotent but did not rewrite 005's destructive downgrade. **Supported rollback range: head → 005. For anything lower, restore from backup.**
-* Migrated schema vs ORM: 3 indexes exist only in migrations (`ix_exceptions_shipment_detected`, `ix_exceptions_status_severity`, `uq_exceptions_active_fingerprint`). The PostgreSQL test suite builds tables with `create_all`, so it does **not** exercise the partial unique fingerprint index or the migration path. Recommended follow-up: declare them in the ORM and add a CI job that runs `alembic upgrade head` then the suite.
-* Full suite on fresh PostgreSQL: **183 passed, 0 failed** (schema via `create_all`, per-test schema isolation).
+* Drift: three indexes (`ix_exceptions_shipment_detected`, `ix_exceptions_status_severity`, `uq_exceptions_active_fingerprint`) existed only in migration 003. They are now declared on the ORM model, migration 003 skips any index that already exists, and `compare_metadata` reports **0 differences** on a freshly migrated PostgreSQL database. The PostgreSQL test run therefore now exercises the partial unique fingerprint index.
+* New `scripts/check_migrations.py` (fresh DB: upgrade, drift check, downgrade to 005, re-upgrade; passed). `.github/workflows/ci.yml` now runs it and runs pytest with `TEST_DATABASE_URL`. **Found: the old CI step set only `DATABASE_URL`, which the test fixtures ignore, so CI was effectively running the suite on SQLite.** The PostgreSQL suite still builds tables with `create_all`; the migration path is covered by the separate script.
+* Full suite on fresh PostgreSQL: **183 passed, 0 failed** (re-run after the index and migration 003 changes).
 
 ## 4. Real Maritera–Portline integration (BLOCKED)
 
-No staging endpoints or credentials were provided and I did not run a two-process local simulation in this review, so there is **no integration evidence in this document**. Contract facts verified by reading code: 9 event types each way; HMAC header `t=<unix>,v1=<hex>,v2=<hex>` (v2 binds timestamp, method and path); `HMAC_REQUIRE_V2` still to be switched on after both sides are deployed; outbox with retries/backoff and circuit breaker; inbound idempotency by event id. Manual staging procedure: `MARITERA_FINAL_RELEASE_CHECKLIST.md` §B.
+No staging endpoints or credentials were provided, so there is **no staging evidence**. A LOCAL two-process simulation (real Portline process, real Maritera client; see §2) covered job listing, pagination, HMAC rejection and rate-limit behaviour only; it did not cover the lifecycle events, webhooks or outage tests, and it is not staging. Contract facts verified by reading code: 9 event types each way; HMAC header `t=<unix>,v1=<hex>,v2=<hex>` (v2 binds timestamp, method and path); `HMAC_REQUIRE_V2` still to be switched on after both sides are deployed; outbox with retries/backoff and circuit breaker; inbound idempotency by event id. Manual staging procedure: `MARITERA_FINAL_RELEASE_CHECKLIST.md` §B.
 
 ## 5. Authentication (NOT STARTED)
 

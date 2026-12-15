@@ -329,7 +329,8 @@ def _ingest_events(session: Session, client: PortlineClient, job_ref: str) -> in
 _POLL_STATE: dict[str, Any] = {"watermark": None, "polls": 0}
 FULL_RECONCILE_EVERY = 30
 POLL_OVERLAP = timedelta(minutes=2)
-POLL_PAGE_LIMIT = 500
+# Kept below Portline's default 120 requests/min per-API-key limit: each job costs one extra events call.
+POLL_PAGE_LIMIT = 100
 POLL_LEASE = timedelta(minutes=10)
 CURSOR_NAME = "portline_jobs"
 
