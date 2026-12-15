@@ -10,6 +10,7 @@ PUBLIC = {
     "/ready",
     "/api/v1/auth/login",
     "/api/v1/auth/refresh",
+    "/api/v1/auth/logout",  # revokes by presenting the refresh token; never reveals state
     "/api/v1/auth/options",  # says whether demo sign-in is offered; no data
     "/api/v1/auth/demo-login",  # off by default; never issues an admin session (tests below)
     "/api/v1/integrations/portline/events",

@@ -1,19 +1,18 @@
 import secrets
 from datetime import UTC, datetime
 
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Request, Response
 from pydantic import BaseModel
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
+from app.auth import refresh as refresh_svc
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.ratelimit import clear_local, client_ip, enforce
 from app.core.security import (
     create_access_token,
-    create_refresh_token,
     current_user,
-    decode_token,
     hash_password,
     verify_password,
 )
@@ -29,17 +28,18 @@ class LoginRequest(BaseModel):
 
 
 class RefreshRequest(BaseModel):
-    refresh_token: str
+    refresh_token: str | None = None  # optional: the HttpOnly cookie is used when omitted
 
 
-def _tokens(user: User) -> dict:
-    return {"access_token": create_access_token(user), "refresh_token": create_refresh_token(user),
+def _tokens(user: User, session: Session, refresh_token: str | None = None) -> dict:
+    refresh_token = refresh_token or refresh_svc.issue(session, user)
+    return {"access_token": create_access_token(user), "refresh_token": refresh_token,
             "token_type": "bearer", "user": {"id": str(user.id), "email": user.email,
             "full_name": user.full_name, "role": user.role}}
 
 
 @router.post("/login")
-def login(payload: LoginRequest, request: Request, session: Session = Depends(get_db)) -> dict:
+def login(payload: LoginRequest, request: Request, response: Response, session: Session = Depends(get_db)) -> dict:
     enforce(request, "login")
     email = payload.email.strip().lower()
     account_ip_key = f"{email}|{client_ip(request)}"
@@ -53,7 +53,9 @@ def login(payload: LoginRequest, request: Request, session: Session = Depends(ge
     clear_local("login_account", account_ip_key)
     user.last_login_at = datetime.now(UTC)
     session.flush()
-    return _tokens(user)
+    body = _tokens(user, session)
+    refresh_svc.set_cookie(response, body["refresh_token"])
+    return body
 
 
 @router.get("/options")
@@ -86,17 +88,49 @@ def demo_login(request: Request, session: Session = Depends(get_db)) -> dict:
     user.is_active = True
     user.last_login_at = datetime.now(UTC)
     session.flush()
-    return _tokens(user)
+    return _tokens(user, session)
+
+
+def _presented_token(payload: RefreshRequest, request: Request) -> tuple[str | None, bool]:
+    """(token, came_from_cookie). A body token wins; the cookie needs an Origin check."""
+    if payload.refresh_token:
+        return payload.refresh_token, False
+    return request.cookies.get(get_settings().refresh_cookie_name), True
 
 
 @router.post("/refresh")
-def refresh(payload: RefreshRequest, request: Request, session: Session = Depends(get_db)) -> dict:
+def refresh(request: Request, response: Response, payload: RefreshRequest | None = None,
+            session: Session = Depends(get_db)) -> dict:
     enforce(request, "refresh")
-    claims = decode_token(payload.refresh_token, expected_type="refresh")
-    user = session.get(User, claims["sub"])
-    if user is None or not user.is_active:
-        raise AppError("unauthorized", "User is inactive or missing.", status=401)
-    return _tokens(user)
+    token, from_cookie = _presented_token(payload or RefreshRequest(), request)
+    if not token:
+        raise AppError("unauthorized", "No refresh token.", status=401)
+    if from_cookie:
+        refresh_svc.require_trusted_origin(request)  # cookie auth is ambient, so defend against CSRF
+    try:
+        user, new_token = refresh_svc.rotate(session, token)
+    except AppError:
+        if from_cookie:
+            refresh_svc.clear_cookie(response)
+        raise
+    body = _tokens(user, session, new_token)
+    if from_cookie:
+        refresh_svc.set_cookie(response, new_token)
+    return body
+
+
+@router.post("/logout")
+def logout(request: Request, response: Response, payload: RefreshRequest | None = None,
+           session: Session = Depends(get_db)) -> dict:
+    """Revoke the session's whole refresh-token family and clear the cookie. Always succeeds."""
+    enforce(request, "refresh")
+    token, from_cookie = _presented_token(payload or RefreshRequest(), request)
+    if from_cookie and token:
+        refresh_svc.require_trusted_origin(request)
+    if token:
+        refresh_svc.revoke_by_token(session, token)
+    refresh_svc.clear_cookie(response)
+    return {"status": "signed_out"}
 
 
 @router.get("/me")

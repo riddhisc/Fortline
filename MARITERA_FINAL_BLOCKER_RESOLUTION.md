@@ -15,7 +15,7 @@ Labels: RESOLVED = implemented + verified; PARTIALLY RESOLVED = implemented, ver
 | 2b | Pagination > 500 against Portline | PARTIALLY RESOLVED: Portline now has opt-in keyset pagination (separate repo change, see §2); verified in a LOCAL two-process simulation, not on a deployed Portline |
 | 3 | Fresh PostgreSQL: migrations from scratch + full suite | RESOLVED for upgrade, drift, rollback to 005 and the suite; rollback below 005 unsupported |
 | 4 | Real Maritera–Portline staging lifecycle | BLOCKED (no staging) |
-| 5 | SPA token storage / refresh cookies / rotation / revocation | NOT STARTED (recommended pre-launch for a public launch) |
+| 5 | Refresh cookies, rotation, reuse detection, logout revocation, origin checks | PARTIALLY RESOLVED: backend done and tested; the SPA still stores tokens in `localStorage` (switch-over plan in `docs/AUTH_HARDENING.md`) |
 | 6 | Rate limiting multi-instance | PARTIALLY RESOLVED (safe for single instance only) |
 | 7 | Documentation consistency | PARTIALLY RESOLVED |
 
@@ -65,24 +65,24 @@ Tests: `tests/integration/test_portline_poll_cursor.py` now 10 tests (501-job pa
 
 Server: PostgreSQL 16.15, UTF-8 cluster, fresh databases. Commands and results are in `MARITERA_RELEASE_READINESS.md`.
 
-* `alembic upgrade head` on an empty DB → head `008_cursor_query_since`, `integration_cursors` has the 8 expected columns.
+* `alembic upgrade head` on an empty DB → head `009_refresh_tokens`, `integration_cursors` has the 8 expected columns.
 * Downgrade 008→007→006→005 and re-upgrade to head: OK.
 * **Downgrade below 005 FAILS** (`DROP INDEX ix_jobs_status ... does not exist`; earlier `ix_legs_job_seq`). Root cause: migration `001_initial` builds the *current* ORM schema with `create_all`, so on a fresh database later migrations are no-ops on upgrade but their downgrades assume incremental history. I made the `ix_legs_job_seq` drop idempotent but did not rewrite 005's destructive downgrade. **Supported rollback range: head → 005. For anything lower, restore from backup.**
 * Drift: three indexes (`ix_exceptions_shipment_detected`, `ix_exceptions_status_severity`, `uq_exceptions_active_fingerprint`) existed only in migration 003. They are now declared on the ORM model, migration 003 skips any index that already exists, and `compare_metadata` reports **0 differences** on a freshly migrated PostgreSQL database. The PostgreSQL test run therefore now exercises the partial unique fingerprint index.
 * New `scripts/check_migrations.py` (fresh DB: upgrade, drift check, downgrade to 005, re-upgrade; passed). `.github/workflows/ci.yml` now runs it and runs pytest with `TEST_DATABASE_URL`. **Found: the old CI step set only `DATABASE_URL`, which the test fixtures ignore, so CI was effectively running the suite on SQLite.** The PostgreSQL suite still builds tables with `create_all`; the migration path is covered by the separate script.
-* Full suite on fresh PostgreSQL: **183 passed, 0 failed** (re-run after the index and migration 003 changes).
+* Full suite on fresh PostgreSQL: **195 passed, 0 failed** (re-run after the index and migration 003 changes).
 
 ## 4. Real Maritera–Portline integration (BLOCKED)
 
 No staging endpoints or credentials were provided, so there is **no staging evidence**. A LOCAL two-process simulation (real Portline process, real Maritera client; see §2) covered job listing, pagination, HMAC rejection and rate-limit behaviour only; it did not cover the lifecycle events, webhooks or outage tests, and it is not staging. Contract facts verified by reading code: 9 event types each way; HMAC header `t=<unix>,v1=<hex>,v2=<hex>` (v2 binds timestamp, method and path); `HMAC_REQUIRE_V2` still to be switched on after both sides are deployed; outbox with retries/backoff and circuit breaker; inbound idempotency by event id. Manual staging procedure: `MARITERA_FINAL_RELEASE_CHECKLIST.md` §B.
 
-## 5. Authentication (NOT STARTED)
+## 5. Authentication (PARTIALLY RESOLVED)
 
-Current state: access and refresh JWTs are returned in the JSON body and stored in `localStorage` (`nexus.access_token`, `nexus.refresh_token`). Refresh tokens are **stateless**: no rotation, no server-side revocation, no token family, no server logout. `POST /auth/refresh` only checks the user is active. CORS has `allow_credentials=true` with explicit origins.
+Before: access and refresh JWTs in the JSON body, both kept in `localStorage`; refresh tokens stateless, with no rotation, no revocation and no server logout. `POST /auth/refresh` also returned HTTP 500 on SQLite (a string was passed where a UUID was required); fixed.
 
-Risk: any XSS can exfiltrate a long-lived refresh token; a stolen token cannot be revoked except by deactivating the user or rotating the JWT secret.
+Now (backend, backward compatible; details and settings in `docs/AUTH_HARDENING.md`): server-side `refresh_tokens` table (migration 009); rotation on every refresh; reuse of a used token after a 10 s grace revokes the whole family; `POST /auth/logout` revokes the family and clears the cookie; an `HttpOnly` `maritera_refresh` cookie (`Path=/api/v1/auth`, `Secure` in production, `SameSite` configurable); cookie-authenticated requests need an `Origin`/`Referer` listed in `CORS_ORIGINS`; body tokens and pre-rotation tokens keep working during a transition. 12 new tests (`tests/test_auth_refresh_rotation.py`).
 
-Recommendation: **pre-launch requirement if real customer users will sign in; later hardening if the first release is an internal/demo pilot.** Migration plan (not implemented, to avoid a breaking change): (1) add `refresh_tokens(id, family_id, user_id, token_hash, expires_at, used_at, revoked_at)`; (2) `/auth/login` also sets an `HttpOnly; Secure; SameSite=Lax; Path=/api/v1/auth` cookie; keep returning the body token during a deprecation window; (3) `/auth/refresh` accepts cookie or body, rotates, and revokes the whole family on reuse of a used token; (4) `/auth/logout` revokes the family; (5) SPA keeps the access token in memory and calls refresh on load; (6) CSRF: `SameSite` + `Origin` check against `CORS_ORIGINS` on cookie-authenticated POSTs. If the SPA (`maritera-web`) and API are on different registrable domains, `SameSite=None; Secure` plus the Origin check is required; same-site custom domains avoid that. Compatibility tests: body-token clients still work during the window; reuse detection; logout; origin rejection.
+Not done: the SPA still reads and writes both tokens in `localStorage`, so XSS exposure is unchanged until it switches to an in-memory access token plus the cookie. That switch depends on a hosting decision: on `*.onrender.com` the SPA and API are cross-site, which needs `SameSite=None` and is blocked by Safari and other browsers that restrict third-party cookies; a shared parent domain avoids that. **Recommendation: complete the SPA switch before a public launch with real customer accounts; it can follow a closed pilot.**
 
 ## 6. Rate limiting (PARTIALLY RESOLVED)
 
