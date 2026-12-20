@@ -1,11 +1,13 @@
 """Regression tests for the December 2026 hardening pass."""
 
 import asyncio
+import importlib.util
 import logging
 import socketserver
 import threading
 import uuid
 from datetime import UTC, datetime, timedelta
+from pathlib import Path
 
 import httpx
 import pytest
@@ -286,7 +288,15 @@ def test_reconcile_reports_orphans_and_missing(client, db, tmp_path, monkeypatch
     import os
 
     from app.storage.local import get_storage
-    from scripts.reconcile_storage import reconcile
+
+    # scripts/ is not a package, and plain `pytest` (as run in CI) does not put the repo root on sys.path,
+    # so load the script by its file path instead of importing it by name.
+    spec = importlib.util.spec_from_file_location(
+        "reconcile_storage", Path(__file__).resolve().parents[1] / "scripts" / "reconcile_storage.py"
+    )
+    reconcile_module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(reconcile_module)
+    reconcile = reconcile_module.reconcile
 
     monkeypatch.setenv("DOCUMENT_STORAGE_PATH", str(tmp_path / "store"))
     get_settings.cache_clear()
