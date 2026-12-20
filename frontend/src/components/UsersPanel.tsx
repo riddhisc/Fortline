@@ -48,7 +48,7 @@ export function UsersPanel() {
       >
         <input className="rounded-md border px-2 py-1" type="email" required placeholder="Email" aria-label="New user email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} />
         <input className="rounded-md border px-2 py-1" required placeholder="Full name" aria-label="New user name" value={form.full_name} onChange={(e) => setForm({ ...form, full_name: e.target.value })} />
-        <input className="rounded-md border px-2 py-1" type="password" required minLength={8} placeholder="Temporary password (8+ chars)" aria-label="New user password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
+        <input className="rounded-md border px-2 py-1" type="password" required minLength={10} placeholder="Temporary password (8+ chars)" aria-label="New user password" value={form.password} onChange={(e) => setForm({ ...form, password: e.target.value })} />
         <select className="rounded-md border px-2 py-1" aria-label="New user role" value={form.role} onChange={(e) => setForm({ ...form, role: e.target.value })}>
           {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
         </select>

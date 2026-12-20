@@ -6,7 +6,7 @@ __pycache__/
 .ruff_cache/
 *.db
 backups/
-storage/
+/storage/
 .env
 frontend/node_modules/
 frontend/dist/
@@ -25,3 +25,7 @@ tests/reports/*
 *.key
 golive.txt
 secrets/
+
+build/
+*.egg-info/
+.ruff_cache/

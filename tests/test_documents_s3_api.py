@@ -41,7 +41,14 @@ def test_upload_download_delete_cycle(s3_env, client):
     assert got.status_code == 200 and got.content.startswith(b"%PDF")
     assert "attachment" in got.headers["content-disposition"]
     assert client.get(f"/api/v1/documents/{doc_id}/file", headers={"Authorization": "Bearer nope"}).status_code in {401, 403}
+    # Default delete is recoverable: hidden from the API, bytes kept.
     assert client.delete(f"/api/v1/documents/{doc_id}").status_code == 204
+    assert client.get(f"/api/v1/documents/{doc_id}/file").status_code == 404
+    assert len(_keys(s3_env)) == 1
+    assert client.post(f"/api/v1/documents/{doc_id}/restore").status_code == 200
+    assert client.get(f"/api/v1/documents/{doc_id}/file").content == got.content
+    # Purge removes the bytes for good.
+    assert client.delete(f"/api/v1/documents/{doc_id}?purge=true").status_code == 204
     assert _keys(s3_env) == []
 
 

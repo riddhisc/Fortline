@@ -95,6 +95,7 @@ def verify_hmac_signature(
     clock_skew_seconds: int = 300,
     method: str | None = None,
     target: str | None = None,
+    require_v2: bool = False,
 ) -> None:
     """Verify mutual system HMAC signature: X-Signature: t=<unix>,v1=<hex>."""
     if not signature_header:
@@ -135,7 +136,8 @@ def verify_hmac_signature(
         if not hmac.compare_digest(expected_v2, parts["v2"].lower()):
             raise AppError(code="invalid_signature", message="HMAC signature verification failed", status=401)
         return
-    if os.environ.get("HMAC_REQUIRE_V2", "").strip().lower() in {"1", "true", "yes"} or "v1" not in parts:
+    env_requires = os.environ.get("HMAC_REQUIRE_V2", "").strip().lower() in {"1", "true", "yes"}
+    if require_v2 or env_requires or "v1" not in parts:
         raise AppError(
             code="signature_v2_required",
             message="Signature must bind the request method and path (v2)",
@@ -242,8 +244,63 @@ def validate_event_payload(payload: dict, session: Session | None = None) -> Non
             )
 
 
+# Milestones that happen once per job. Delays and compliance issues can legitimately repeat.
+ONE_TIME_EVENTS = {
+    "truck.departed_pickup", "container.gated_in_port", "truck.arrived_consignee",
+    "delivery.completed", "pod.uploaded", "job.created", "truck.assigned",
+}
+
+
+def _cross_channel_twin(session: Session, job_ref: str, event_type: str, occurred_at: datetime, data: dict) -> InboundEvent | None:
+    """Find the other channel's copy of this milestone.
+
+    Portline gives the webhook and its job event list different ids for the same milestone, so the
+    event_id check alone would record it twice. Only copies from the *other* channel are matched,
+    and each can be matched once.
+    """
+    polled = data.get("_channel") == "poll"
+    rows = session.scalars(
+        select(InboundEvent).where(InboundEvent.job_ref == job_ref, InboundEvent.event_type == event_type)
+    ).all()
+    claimed = {str((r.payload or {}).get("duplicate_of")) for r in rows if r.status == "duplicate"}
+    for row in rows:
+        other = (row.payload or {}).get("data") or {}
+        if row.status == "duplicate" or str(row.event_id) in claimed:
+            continue
+        if (other.get("_channel") == "poll") == polled:
+            continue
+        if event_type in ONE_TIME_EVENTS:
+            return row
+        text = data.get("reason") or data.get("description") or data.get("note")
+        other_text = other.get("reason") or other.get("description") or other.get("note")
+        if text and text == other_text:
+            return row
+        if abs((ensure_utc(row.occurred_at) - occurred_at).total_seconds()) <= 5:
+            return row
+    return None
+
+
 def process_inbound_portline_event(session: Session, payload: dict) -> dict:
-    """Store inbound event idempotently and advance logistics state machine."""
+    """Store inbound event idempotently and advance logistics state machine.
+
+    A uniqueness conflict is only reported as "already processed" when this event_id really is stored.
+    Otherwise it was a race with a *different* event creating the same job, and processing is retried.
+    """
+    event_id = uuid.UUID(str(payload["event_id"]))
+    for attempt in range(1, 4):
+        try:
+            return _apply_event(session, payload)
+        except IntegrityError:
+            session.rollback()
+            if session.scalar(select(InboundEvent.id).where(InboundEvent.event_id == event_id)) is not None:
+                return {"status": "already_processed", "event_id": str(event_id), "job_ref": payload["job_ref"],
+                        "message": "Event has already been processed (idempotent)"}
+            if attempt == 3:
+                raise
+    raise AssertionError("unreachable")
+
+
+def _apply_event(session: Session, payload: dict) -> dict:
     event_id = uuid.UUID(str(payload["event_id"]))
     job_ref = payload["job_ref"]
     event_type = payload["event_type"]
@@ -274,16 +331,7 @@ def process_inbound_portline_event(session: Session, payload: dict) -> dict:
             created_at=utcnow(),
         )
         session.add(inbound)
-        try:
-            session.commit()
-        except IntegrityError:
-            session.rollback()
-            return {
-                "status": "already_processed",
-                "event_id": str(event_id),
-                "job_ref": job_ref,
-                "message": "Event has already been processed (idempotent)",
-            }
+        session.commit()
         return {
             "status": "flagged",
             "event_id": str(event_id),
@@ -291,6 +339,16 @@ def process_inbound_portline_event(session: Session, payload: dict) -> dict:
             "event_type": event_type,
             "message": f"Unknown event type '{event_type}' stored and flagged",
         }
+
+    twin = _cross_channel_twin(session, job_ref, event_type, occurred_at, data)
+    if twin is not None:
+        session.add(InboundEvent(
+            event_id=event_id, job_ref=job_ref, event_type=event_type, occurred_at=occurred_at, source=source,
+            payload={**payload, "duplicate_of": str(twin.event_id)}, status="duplicate", created_at=utcnow(),
+        ))
+        session.commit()
+        return {"status": "already_processed", "event_id": str(event_id), "job_ref": job_ref,
+                "message": "Same milestone already received on the other channel"}
 
     # Record into inbound_events table
     inbound = InboundEvent(
@@ -306,7 +364,7 @@ def process_inbound_portline_event(session: Session, payload: dict) -> dict:
     session.add(inbound)
 
     # Locate PortlineJob, Leg, and RoadLegSnapshot
-    job = session.scalar(select(PortlineJob).where(PortlineJob.job_ref == job_ref))
+    job = session.scalar(select(PortlineJob).where(PortlineJob.job_ref == job_ref).with_for_update())
     road_leg = (
         session.scalar(
             select(Leg)
@@ -428,7 +486,8 @@ def process_inbound_portline_event(session: Session, payload: dict) -> dict:
             snapshot.status = "departed_pickup"
 
         if road_leg and not is_older:
-            road_leg.status = "in_transit"
+            if road_leg.status != "completed":
+                road_leg.status = "in_transit"
             if not road_leg.actual_start:
                 road_leg.actual_start = occurred_at
             leg_details = dict(road_leg.details or {})
@@ -460,12 +519,13 @@ def process_inbound_portline_event(session: Session, payload: dict) -> dict:
             road_leg.details = leg_details
 
         # Link to ocean shipment if exists
+        # The job reference is authoritative. Containers are reused, so match them only if unambiguous.
         container_no = data.get("container_no")
-        shipment = None
-        if container_no:
-            shipment = session.scalar(select(Shipment).where(Shipment.container_no == container_no))
-        if not shipment:
-            shipment = session.scalar(select(Shipment).where(Shipment.job_ref == job_ref))
+        shipment = session.scalar(select(Shipment).where(Shipment.job_ref == job_ref))
+        if not shipment and container_no:
+            matches = session.scalars(select(Shipment).where(
+                Shipment.container_no == container_no, Shipment.job_ref.is_(None)).limit(2)).all()
+            shipment = matches[0] if len(matches) == 1 else None
 
         if shipment:
             if container_no and not shipment.container_no:
@@ -499,16 +559,7 @@ def process_inbound_portline_event(session: Session, payload: dict) -> dict:
         if not is_older and current_rank < STATUS_RANK["gated_in_port"]:
             snapshot.status = "compliance_issue"
 
-    try:
-        session.commit()
-    except IntegrityError:
-        session.rollback()
-        return {
-            "status": "already_processed",
-            "event_id": str(event_id),
-            "job_ref": job_ref,
-            "message": "Event has already been processed (idempotent)",
-        }
+    session.commit()
 
     return {
         "status": "processed",

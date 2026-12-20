@@ -1,6 +1,10 @@
 # Changelog - Portline Contracts
 
 ## [Unreleased]
+### Added
+- `GET /api/auth/options` and `POST /api/auth/demo-login`: optional one-click read-only demo sign-in, off unless `DEMO_LOGIN_ENABLED=true`.
+- `GET /api/jobs` accepts opt-in `sort=updated_asc` and `cursor` for keyset pagination over `(updated_at, job_ref)`. The next cursor is returned in the `X-Next-Cursor` response header and `X-Pagination: keyset` is always sent in this mode. The response body and the default ordering are unchanged; an invalid cursor returns 422 `invalid_cursor`.
+
 ### Changed
 - OpenAPI freshness checks now compare API paths and schema properties, ignoring FastAPI patch-version metadata.
 

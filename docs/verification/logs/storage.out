@@ -1,0 +1,37 @@
+PASS portline migrations on fresh PostgreSQL 
+PASS portline seed 
+PASS portline healthy 
+PASS fortline ready in APP_ENV=production 
+   health: {'features': {'malware_scanning': 'clamav', 'llm': 'fake'}, 'status': 'ok', 'document_worker': {'status': 'running', 'message': '', 'updated_at': '2026-12-17T07:34:48.664537+00:00'}, 'storage': {'backend': 's3', 'status': 'ok'}}
+PASS upload to S3 {"id":"21ff1640-d7a2-47ca-b14d-22450012d4e3","shipment_id":null,"uploaded_by":"e0b10900-86fb-4d9a-a5b6-29b0287e8f03","doc_type":"other","doc_type_source":"filename","original_filename":"a.pdf","mime_t
+PASS download matches byte for byte 
+PASS worker parses document [('parsed', 'OCR queued for low-text pages.')]
+PASS viewer cannot download it 
+PASS object stored with server-side encryption AES256
+PASS download survives API restart 
+PASS storage outage returns 503 503
+PASS download recovers after outage 
+PASS real clamd rejects a matching file {"error":{"code":"malware_detected","message":"The file was rejected by the malware scanner.","details":{}}}
+PASS upload fails closed when clamd is down 503
+PASS pg_dump 
+PASS pg_restore 
+PASS api starts on restored data 
+PASS row counts match after restore [(1, 12, 12)]
+PASS restored document matches 
+PASS reconcile reports no missing objects {
+  "objects": 1,
+  "rows": 1,
+  "orphans": [],
+  "missing": [],
+  "orphans_deleted": false,
+  "purged": []
+}
+
+PASS readiness fails while database is down 
+PASS readiness recovers without restart 
+bash: connect: Connection refused
+bash: line 1: /dev/tcp/127.0.0.1/3311: Connection refused
+PASS background worker still processes after database interruption 
+PASS no configured secret appears in API logs 
+
+24/24 checks passed

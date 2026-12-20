@@ -20,6 +20,7 @@ from app.db.session import get_db
 from app.models.entities import User
 
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
+_DUMMY_HASH = hash_password(secrets.token_urlsafe(16))
 
 
 class LoginRequest(BaseModel):
@@ -38,6 +39,13 @@ def _tokens(user: User, session: Session, refresh_token: str | None = None) -> d
             "full_name": user.full_name, "role": user.role}}
 
 
+def _hide_refresh(request: Request, body: dict) -> dict:
+    """Cookie-session clients never receive the refresh token where page scripts could read it."""
+    if request.headers.get("x-auth-mode", "").lower() == "cookie":
+        body.pop("refresh_token", None)
+    return body
+
+
 @router.post("/login")
 def login(payload: LoginRequest, request: Request, response: Response, session: Session = Depends(get_db)) -> dict:
     enforce(request, "login")
@@ -46,7 +54,9 @@ def login(payload: LoginRequest, request: Request, response: Response, session: 
     enforce(request, "login_account", subject=account_ip_key, check_only=True)
     enforce(request, "login_account_global", subject=email, check_only=True)
     user = session.scalar(select(User).where(User.email == email))
-    if user is None or not verify_password(payload.password, user.password_hash):
+    # Verify against a dummy hash for unknown emails so response time does not reveal which exist.
+    valid = verify_password(payload.password, user.password_hash if user else _DUMMY_HASH)
+    if user is None or not valid or not user.is_active:
         enforce(request, "login_account", subject=account_ip_key)
         enforce(request, "login_account_global", subject=email)
         raise AppError("invalid_credentials", "Invalid email or password.", status=401)
@@ -55,7 +65,7 @@ def login(payload: LoginRequest, request: Request, response: Response, session: 
     session.flush()
     body = _tokens(user, session)
     refresh_svc.set_cookie(response, body["refresh_token"])
-    return body
+    return _hide_refresh(request, body)
 
 
 @router.get("/options")
@@ -65,7 +75,7 @@ def options() -> dict:
 
 
 @router.post("/demo-login")
-def demo_login(request: Request, session: Session = Depends(get_db)) -> dict:
+def demo_login(request: Request, response: Response, session: Session = Depends(get_db)) -> dict:
     """Public, and off unless DEMO_LOGIN_ENABLED=true. Signs in a dedicated demo user.
 
     The demo user's password is random and never shown, so the only way in is this endpoint.
@@ -88,7 +98,8 @@ def demo_login(request: Request, session: Session = Depends(get_db)) -> dict:
     user.is_active = True
     user.last_login_at = datetime.now(UTC)
     session.flush()
-    return _tokens(user, session)
+    refresh_svc.clear_cookie(response)  # never let an earlier account's cookie outlive the demo session
+    return _hide_refresh(request, _tokens(user, session))
 
 
 def _presented_token(payload: RefreshRequest, request: Request) -> tuple[str | None, bool]:
@@ -116,7 +127,7 @@ def refresh(request: Request, response: Response, payload: RefreshRequest | None
     body = _tokens(user, session, new_token)
     if from_cookie:
         refresh_svc.set_cookie(response, new_token)
-    return body
+    return _hide_refresh(request, body)
 
 
 @router.post("/logout")

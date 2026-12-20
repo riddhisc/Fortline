@@ -4,7 +4,7 @@ import csv
 import hashlib
 import io
 import json
-from datetime import datetime
+from datetime import UTC, datetime
 from pathlib import Path
 from uuid import NAMESPACE_URL, UUID, uuid4, uuid5
 
@@ -14,6 +14,7 @@ from pydantic import BaseModel, Field
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.core.access import assigned_filter, can_see_shipment, is_scoped, visible_shipment_ids
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.ratelimit import limit_user
@@ -55,10 +56,12 @@ from app.services.document_validation import validate_upload
 from app.services.drafting import decide_action, propose_for_exception, propose_for_investigation
 from app.services.implementation import run_implementation, save_profile
 from app.services.ingestion import ingest_csv, preview_csv
+from app.services.malware import scan_bytes
 from app.services.pdf_extract import pdf_to_csv_bytes
 from app.services.scan import run_scan
 from app.services.seed import seed_database
 from app.services.settings_store import list_settings, update_settings
+from app.services.shipment_state import check_transition
 from app.services.sync import health_snapshot, sync_references
 from app.storage.hooks import after_commit, on_rollback
 from app.storage.local import get_storage
@@ -172,6 +175,11 @@ def _check_shipment_access(session: Session, user: User, shipment_id: UUID | Non
     return shipment
 
 
+def _live_document(session: Session, document_id: UUID) -> Document | None:
+    row = session.get(Document, document_id)
+    return None if row is None or row.deleted_at is not None else row
+
+
 def _check_document_access(session: Session, user: User, row: Document) -> None:
     if user.role == "viewer" and (row.shipment_id is None or _check_shipment_access(session, user, row.shipment_id) is None):
         raise AppError("not_found", "Document not found.", status=404)
@@ -212,6 +220,9 @@ def list_users(session: Session = Depends(get_db), _user: User = Depends(require
 def create_user(payload: UserInput, session: Session = Depends(get_db), _user: User = Depends(require_roles("admin"))) -> dict:
     if payload.role not in {"admin", "analyst", "viewer"}:
         raise AppError("invalid_role", "Role must be admin, analyst, or viewer.")
+    minimum = get_settings().min_password_length
+    if len(payload.password) < minimum:
+        raise AppError("weak_password", f"Password must be at least {minimum} characters.", status=422)
     email = payload.email.strip().lower()
     if session.scalar(select(User).where(User.email == email)) is not None:
         raise AppError("duplicate_user", "Email is already registered.", status=409)
@@ -229,6 +240,7 @@ async def _upload_bytes(file: UploadFile, entity_type: str | None = None) -> byt
         raise AppError("file_too_large", "File exceeds the 5 MB limit.", status=413)
     if not data.strip():
         raise AppError("empty_file", "The file is empty.")
+    scan_bytes(data)
     if name.endswith(".pdf"):
         if entity_type not in {"invoices", "packing_lists"}:
             raise AppError(
@@ -357,7 +369,9 @@ async def ingest(
 
 
 @router.get("/source-files")
-def source_files(session: Session = Depends(get_db)) -> list[dict]:
+def source_files(session: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+    if is_scoped(user):
+        return []
     rows = session.scalars(select(SourceFile).order_by(SourceFile.uploaded_at.desc())).all()
     return [
         {
@@ -374,7 +388,9 @@ def source_files(session: Session = Depends(get_db)) -> list[dict]:
 
 
 @router.get("/source-files/{file_id}/errors")
-def source_errors(file_id: UUID, session: Session = Depends(get_db), as_csv: bool = False):
+def source_errors(file_id: UUID, session: Session = Depends(get_db), as_csv: bool = False, user: User = Depends(current_user)):
+    if is_scoped(user):
+        raise AppError("not_found", "Source file not found.", status=404)
     rows = session.scalars(select(IngestError).where(IngestError.source_file_id == file_id)).all()
     payload = [
         {
@@ -402,8 +418,11 @@ def list_shipments(
     status: str | None = None,
     supplier: str | None = None,
     port: str | None = None,
+    user: User = Depends(current_user),
 ) -> list[dict]:
     stmt = select(Shipment).options(selectinload(Shipment.supplier)).order_by(Shipment.reference_no)
+    if is_scoped(user):
+        stmt = stmt.where(Shipment.assigned_to == user.id)
     if status:
         stmt = stmt.where(Shipment.status == status)
     if port:
@@ -430,6 +449,9 @@ def list_shipments(
 
 @router.post("/shipments", status_code=201)
 def create_shipment(payload: ShipmentInput, session: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))) -> dict:
+    if session.scalar(select(Shipment.id).where(
+            (Shipment.reference_no == payload.shipment_ref) | (Shipment.shipment_ref == payload.shipment_ref))):
+        raise AppError("duplicate_shipment", f"Shipment {payload.shipment_ref} already exists.", status=409)
     supplier_name = payload.shipper_name or "Unknown shipper"
     supplier = session.scalar(select(Supplier).where(Supplier.name == supplier_name))
     if supplier is None:
@@ -455,6 +477,24 @@ def create_shipment(payload: ShipmentInput, session: Session = Depends(get_db), 
     return _shipment_dict(row, include_children=True)
 
 
+def _record_status_change(session: Session, row: Shipment, new_status: str, user: User, boe_no: str = "") -> None:
+    """Keep shipment history, the audit log and Portline consistent with a status change."""
+    from app.services.audit import write_audit
+    from app.services.portline_outbox import enqueue_outbound_event
+
+    now = datetime.now(UTC)
+    session.add(ShipmentEvent(shipment_id=row.id, event_type="status_changed", event_time=now, source="manual",
+                              description=f"{row.status} -> {new_status}", payload={"by": user.email}))
+    write_audit(session, actor=user.email, event_type="shipment.status_changed", entity_type="shipment",
+                entity_id=str(row.id), payload={"from": row.status, "to": new_status})
+    if new_status == "customs_cleared" and row.job_ref and get_settings().portline_api_key.strip():
+        boe_no = boe_no or str((row.extra or {}).get("boe_no") or "")
+        if not boe_no:
+            raise AppError("boe_required", "A bill of entry number (boe_no) is required to report clearance.", status=422)
+        enqueue_outbound_event(session, row.job_ref, "shipment.customs_cleared",
+                               {"boe_no": boe_no, "cleared_at": now.isoformat()})
+
+
 @router.patch("/shipments/{shipment_id}")
 def update_shipment(shipment_id: UUID, payload: dict, session: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))) -> dict:
     row = session.get(Shipment, shipment_id)
@@ -471,7 +511,14 @@ def update_shipment(shipment_id: UUID, payload: dict, session: Session = Depends
         if target == "currency":
             row.agreed_currency = value
         if target == "eta" and isinstance(value, str):
-            value = datetime.fromisoformat(value)
+            try:
+                value = datetime.fromisoformat(value)
+            except ValueError as exc:
+                raise AppError("invalid_eta", "eta must be an ISO 8601 date-time.", status=422) from exc
+        if target == "status":
+            if not check_transition(row.status, str(value)):
+                continue
+            _record_status_change(session, row, str(value), user, str(payload.get("boe_no") or ""))
         setattr(row, target, value)
     session.flush()
     return _shipment_dict(row, include_children=True)
@@ -513,7 +560,7 @@ def revalidate_shipment(shipment_id: UUID, session: Session = Depends(get_db), u
 
 
 @router.get("/shipments/{shipment_id}")
-def get_shipment(shipment_id: UUID, session: Session = Depends(get_db)) -> dict:
+def get_shipment(shipment_id: UUID, session: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     from app.models.entities import Invoice, PackingList
 
     row = session.scalar(
@@ -529,7 +576,7 @@ def get_shipment(shipment_id: UUID, session: Session = Depends(get_db)) -> dict:
         )
         .where(Shipment.id == shipment_id)
     )
-    if row is None:
+    if row is None or not can_see_shipment(user, row):
         raise AppError("not_found", "Shipment not found.", status=404)
     result = {
         "id": str(row.id),
@@ -592,12 +639,15 @@ def list_exceptions(
     cross_system: bool = False,
     page: int = Query(default=1, ge=1),
     page_size: int | None = Query(default=None, ge=1, le=500),
+    user: User = Depends(current_user),
 ) -> list[dict]:
     stmt = (
         select(ShipmentException)
         .options(selectinload(ShipmentException.shipment).selectinload(Shipment.supplier))
         .order_by(ShipmentException.detected_at.desc())
     )
+    if is_scoped(user):
+        stmt = stmt.where(ShipmentException.shipment_id.in_(visible_shipment_ids(user)))
     if severity:
         stmt = stmt.where(ShipmentException.severity == severity)
     if status:
@@ -622,19 +672,22 @@ def list_exceptions(
 
 
 @router.get("/exceptions/stats")
-def exception_stats(session: Session = Depends(get_db)) -> dict:
-    rows = session.execute(select(ShipmentException.status, func.count()).group_by(ShipmentException.status)).all()
+def exception_stats(session: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    stmt = select(ShipmentException.status, func.count()).group_by(ShipmentException.status)
+    if is_scoped(user):
+        stmt = stmt.where(ShipmentException.shipment_id.in_(visible_shipment_ids(user)))
+    rows = session.execute(stmt).all()
     return {"by_status": {status: count for status, count in rows}, "total": sum(count for _, count in rows)}
 
 
 @router.get("/exceptions/{exception_id}")
-def get_exception(exception_id: UUID, session: Session = Depends(get_db)) -> dict:
+def get_exception(exception_id: UUID, session: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     row = session.scalar(
         select(ShipmentException)
         .options(selectinload(ShipmentException.shipment).selectinload(Shipment.supplier))
         .where(ShipmentException.id == exception_id)
     )
-    if row is None:
+    if row is None or not can_see_shipment(user, row.shipment):
         raise AppError("not_found", "Exception not found.", status=404)
     return _exception_dict(row)
 
@@ -693,8 +746,9 @@ def comment_exception(
 
 
 @router.get("/exceptions/{exception_id}/events")
-def exception_events(exception_id: UUID, session: Session = Depends(get_db)) -> list[dict]:
-    if session.get(ShipmentException, exception_id) is None:
+def exception_events(exception_id: UUID, session: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+    parent = session.get(ShipmentException, exception_id)
+    if parent is None or not can_see_shipment(user, parent.shipment):
         raise AppError("not_found", "Exception not found.", status=404)
     rows = session.scalars(select(ExceptionEvent).where(ExceptionEvent.exception_id == exception_id).order_by(ExceptionEvent.created_at)).all()
     return [{"id": str(row.id), "event_type": row.event_type, "body": row.body, "payload": row.payload, "created_at": row.created_at.isoformat()} for row in rows]
@@ -744,7 +798,9 @@ def investigate(
 
 
 @router.get("/investigations")
-def list_investigations(session: Session = Depends(get_db)) -> list[dict]:
+def list_investigations(session: Session = Depends(get_db), user: User = Depends(current_user)) -> list[dict]:
+    if is_scoped(user):
+        return []  # answers aggregate across shipments the viewer may not see
     rows = session.scalars(select(Investigation).order_by(Investigation.created_at.desc())).all()
     return [
         {
@@ -805,9 +861,9 @@ def _investigation_dict(session: Session, record: Investigation) -> dict:
 
 
 @router.get("/investigations/{investigation_id}")
-def get_investigation(investigation_id: UUID, session: Session = Depends(get_db)) -> dict:
+def get_investigation(investigation_id: UUID, session: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     record = session.get(Investigation, investigation_id)
-    if record is None:
+    if record is None or is_scoped(user):
         raise AppError("not_found", "Investigation not found.", status=404)
     return _investigation_dict(session, record)
 
@@ -826,8 +882,11 @@ def propose_investigation(
 
 
 @router.get("/actions")
-def list_actions(session: Session = Depends(get_db), status: str | None = None) -> list[dict]:
+def list_actions(session: Session = Depends(get_db), status: str | None = None, user: User = Depends(current_user)) -> list[dict]:
     stmt = select(ProposedAction).order_by(ProposedAction.created_at.desc())
+    if is_scoped(user):
+        stmt = stmt.join(ShipmentException, ProposedAction.exception_id == ShipmentException.id).where(
+            ShipmentException.shipment_id.in_(visible_shipment_ids(user)))
     if status:
         stmt = stmt.where(ProposedAction.status == status)
     return [_action_dict(row) for row in session.scalars(stmt).all()]
@@ -986,8 +1045,8 @@ def rule_settings_impact(
 
 
 @router.get("/dashboard/summary")
-def get_dashboard_summary(session: Session = Depends(get_db)) -> dict:
-    return dashboard_summary(session)
+def get_dashboard_summary(session: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
+    return dashboard_summary(session, assigned_to=assigned_filter(user))
 
 
 @router.get("/sim/carrier/tracking/{reference}")
@@ -1064,8 +1123,10 @@ async def integration_sync(
 
 @router.get("/integration/health")
 @router.get("/integrations/health")
-def integration_health(session: Session = Depends(get_db)) -> dict:
+def integration_health(session: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
     snapshot = health_snapshot(session)
+    if is_scoped(user):
+        snapshot["runs"] = []
     snapshot["mode"] = get_break_mode()
     snapshot["break_it"] = get_break_mode() != "ok"
     return snapshot
@@ -1136,7 +1197,7 @@ async def implementation_run(
 
 
 @router.get("/implementation/report/{profile_id}", response_class=PlainTextResponse)
-def latest_note(profile_id: UUID) -> str:
+def latest_note(profile_id: UUID, _user: User = Depends(require_roles("admin", "analyst"))) -> str:
     return f"Run POST /api/v1/implementation/run with profile {profile_id} to generate a report.\n"
 
 
@@ -1163,9 +1224,17 @@ async def upload_document(
         raise AppError("invalid_filename", "Path traversal filenames are not accepted.", status=400)
     data = await file.read()
     validated = validate_upload(filename, file.content_type, data)
+    scan_bytes(data)
     _check_shipment_access(session, user, shipment_id)
     digest = hashlib.sha256(data).hexdigest()
     existing = session.scalar(select(Document).where(Document.sha256 == digest, Document.uploaded_by == user.id))
+    if existing is not None and existing.deleted_at is not None:
+        # Re-uploading the same bytes replaces the soft-deleted copy.
+        old_key, old_storage = existing.storage_key, get_storage()
+        session.delete(existing)
+        session.flush()
+        after_commit(session, lambda: old_storage.delete(old_key))
+        existing = None
     if existing is not None:
         raise AppError("duplicate_document", "This user has already uploaded this document.", status=409,
                        details={"document_id": str(existing.id)})
@@ -1199,6 +1268,7 @@ def list_documents(
 ) -> list[dict]:
     _check_shipment_access(session, user, shipment_id)
     stmt = select(Document).options(selectinload(Document.jobs)).order_by(Document.created_at.desc())
+    stmt = stmt.where(Document.deleted_at.is_(None))
     if doc_type:
         stmt = stmt.where(Document.doc_type == doc_type)
     if status:
@@ -1213,7 +1283,7 @@ def list_documents(
 
 @router.get("/documents/{document_id}/file")
 def document_file(document_id: UUID, session: Session = Depends(get_db), user: User = Depends(current_user)) -> StreamingResponse:
-    row = session.get(Document, document_id)
+    row = _live_document(session, document_id)
     if row is None:
         raise AppError("not_found", "Document not found.", status=404)
     _check_document_access(session, user, row)
@@ -1236,7 +1306,7 @@ def _content_disposition(filename: str) -> str:
 
 @router.get("/documents/{document_id}/pages/{page_no}")
 def document_page(document_id: UUID, page_no: int, session: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    row = session.get(Document, document_id)
+    row = _live_document(session, document_id)
     if row is None:
         raise AppError("not_found", "Document not found.", status=404)
     _check_document_access(session, user, row)
@@ -1251,7 +1321,7 @@ def document_page(document_id: UUID, page_no: int, session: Session = Depends(ge
 
 @router.get("/documents/{document_id}")
 def get_document(document_id: UUID, session: Session = Depends(get_db), user: User = Depends(current_user)) -> dict:
-    row = session.scalar(select(Document).options(selectinload(Document.jobs), selectinload(Document.pages)).where(Document.id == document_id))
+    row = session.scalar(select(Document).options(selectinload(Document.jobs), selectinload(Document.pages)).where(Document.id == document_id, Document.deleted_at.is_(None)))
     if row is None:
         raise AppError("not_found", "Document not found.", status=404)
     _check_document_access(session, user, row)
@@ -1264,7 +1334,7 @@ def get_document(document_id: UUID, session: Session = Depends(get_db), user: Us
 
 @router.patch("/documents/{document_id}")
 def patch_document(document_id: UUID, payload: DocumentPatch, session: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))) -> dict:
-    row = session.get(Document, document_id)
+    row = _live_document(session, document_id)
     if row is None:
         raise AppError("not_found", "Document not found.", status=404)
     if payload.version is not None and payload.version != row.version:
@@ -1285,7 +1355,7 @@ def patch_document(document_id: UUID, payload: DocumentPatch, session: Session =
 
 @router.post("/documents/{document_id}/reprocess", status_code=202, dependencies=[Depends(limit_user("upload"))])
 def reprocess_document(document_id: UUID, session: Session = Depends(get_db), user: User = Depends(require_roles("admin", "analyst"))) -> dict:
-    row = session.get(Document, document_id)
+    row = _live_document(session, document_id)
     if row is None:
         raise AppError("not_found", "Document not found.", status=404)
     _check_document_access(session, user, row)
@@ -1300,10 +1370,24 @@ def reprocess_document(document_id: UUID, session: Session = Depends(get_db), us
 
 
 @router.delete("/documents/{document_id}", status_code=204)
-def delete_document(document_id: UUID, session: Session = Depends(get_db), _user: User = Depends(require_roles("admin"))) -> Response:
+def delete_document(
+    document_id: UUID,
+    purge: bool = False,
+    session: Session = Depends(get_db),
+    user: User = Depends(require_roles("admin")),
+) -> Response:
+    """Hide the document (recoverable). ``?purge=true`` removes the row and the stored bytes for good."""
     row = session.get(Document, document_id)
-    if row is None:
+    if row is None or (row.deleted_at is not None and not purge):
         raise AppError("not_found", "Document not found.", status=404)
+    from app.services.audit import write_audit
+
+    write_audit(session, actor=user.email, event_type="document.purged" if purge else "document.deleted",
+                entity_type="document", entity_id=str(row.id), payload={"sha256": row.sha256})
+    if not purge:
+        row.deleted_at = datetime.now(UTC)
+        row.version += 1
+        return Response(status_code=204)
     key = row.storage_key
     session.delete(row)
     session.flush()
@@ -1311,6 +1395,28 @@ def delete_document(document_id: UUID, session: Session = Depends(get_db), _user
     # Remove the object only after the row deletion is durable; a failed commit keeps both.
     after_commit(session, lambda: storage.delete(key))
     return Response(status_code=204)
+
+
+@router.post("/documents/{document_id}/restore")
+def restore_document(
+    document_id: UUID, session: Session = Depends(get_db), user: User = Depends(require_roles("admin"))
+) -> dict:
+    row = session.get(Document, document_id)
+    if row is None or row.deleted_at is None:
+        raise AppError("not_found", "Deleted document not found.", status=404)
+    if not get_storage().exists(row.storage_key):
+        raise AppError("file_missing", "Document file is missing from storage.", status=409)
+    row.deleted_at = None
+    row.version += 1
+    if row.status != "parsed":
+        row.status = "uploaded"
+        enqueue_document(session, row)
+    from app.services.audit import write_audit
+
+    write_audit(session, actor=user.email, event_type="document.restored", entity_type="document",
+                entity_id=str(row.id), payload={"sha256": row.sha256})
+    session.flush()
+    return _document_dict(row)
 
 
 @router.get("/jobs")
@@ -1330,8 +1436,11 @@ def retry_job(job_id: UUID, session: Session = Depends(get_db), _user: User = De
     row = session.get(Job, job_id)
     if row is None:
         raise AppError("not_found", "Job not found.", status=404)
+    if row.status == "running":
+        raise AppError("job_running", "This job is currently being processed.", status=409)
     row.status = "queued"
-    row.run_after = datetime.now()
+    row.attempts = 0  # a manual retry gets a fresh budget
+    row.run_after = datetime.now(UTC)
     row.locked_by = None
     row.locked_at = None
     document = session.get(Document, row.document_id)

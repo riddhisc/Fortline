@@ -24,6 +24,15 @@ def validate_upload(filename: str, content_type: str | None, data: bytes) -> Val
     suffix = filename.lower().rsplit(".", 1)[-1] if "." in filename else ""
     if suffix not in {"pdf", "png", "jpg", "jpeg"}:
         raise AppError("unsupported_extension", "Only PDF, PNG, and JPG files are allowed.", status=415)
+    declared = (content_type or "").split(";")[0].strip().lower()
+    accepted = {
+        "pdf": {"application/pdf", "application/x-pdf"},
+        "png": {"image/png"},
+        "jpg": {"image/jpeg", "image/jpg", "image/pjpeg"},
+        "jpeg": {"image/jpeg", "image/jpg", "image/pjpeg"},
+    }[suffix]
+    if declared not in {"", "application/octet-stream"} and declared not in accepted:
+        raise AppError("mime_mismatch", "The declared content type does not match the file extension.", status=415)
     if data.startswith(b"%PDF-") and suffix == "pdf":
         try:
             try:

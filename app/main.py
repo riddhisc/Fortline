@@ -12,6 +12,7 @@ from fastapi.responses import JSONResponse
 from app.api.v1.portline_webhook import router as portline_webhook_router
 from app.api.v1.router import router
 from app.auth.router import router as auth_router
+from app.core import ratelimit, redaction
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.logging import configure_logging
@@ -111,38 +112,42 @@ def _run_poll_repair_once(session_factory, client) -> None:
         poll_repair_portline_jobs(session, client=client)
 
 
-async def _portline_worker_loop(stop_event: asyncio.Event) -> None:
-    """Background loop that dispatches pending outbox events and repairs unpolled updates."""
+async def _outbox_loop(stop_event: asyncio.Event) -> None:
+    """Deliver pending outbox events. Independent of the poller, so a long throttled poll never delays it."""
     from app.services.portline_client import PortlineClient
     logger = logging.getLogger("nexus.portline.worker")
-    settings = get_settings()
-    outbox_interval = max(0.5, float(settings.outbox_poll_interval_seconds))
-    poll_interval = max(5.0, float(settings.poll_repair_interval_seconds))
-
-    last_poll_time = 0.0
+    interval = max(0.5, float(get_settings().outbox_poll_interval_seconds))
     client = PortlineClient()
-
     while not stop_event.is_set():
-        session_factory = get_session_factory()
-        # 1. Dispatch outbox
         try:
-            await asyncio.to_thread(_run_outbox_once, session_factory, client)
+            await asyncio.to_thread(_run_outbox_once, get_session_factory(), client)
         except Exception as exc:
             logger.warning("Background outbox dispatch error: %s", exc)
-
-        # 2. Poll repair if due
-        now = time.monotonic()
-        if now - last_poll_time >= poll_interval:
-            try:
-                await asyncio.to_thread(_run_poll_repair_once, session_factory, client)
-                last_poll_time = now
-            except Exception as exc:
-                logger.warning("Background poll repair error: %s", exc)
-
         try:
-            await asyncio.wait_for(stop_event.wait(), timeout=outbox_interval)
+            await asyncio.wait_for(stop_event.wait(), timeout=interval)
         except TimeoutError:
             pass
+
+
+async def _poll_loop(stop_event: asyncio.Event) -> None:
+    """Repair missed Portline updates. Slow by design when Portline rate-limits: it waits rather than fails."""
+    from app.services.portline_client import PortlineClient
+    logger = logging.getLogger("nexus.portline.worker")
+    interval = max(5.0, float(get_settings().poll_repair_interval_seconds))
+    client = PortlineClient()  # own instance: only this client is allowed to sit out 429 responses
+    while not stop_event.is_set():
+        try:
+            await asyncio.to_thread(_run_poll_repair_once, get_session_factory(), client)
+        except Exception as exc:
+            logger.warning("Background poll repair error: %s", exc)
+        try:
+            await asyncio.wait_for(stop_event.wait(), timeout=interval)
+        except TimeoutError:
+            pass
+
+
+async def _portline_worker_loop(stop_event: asyncio.Event) -> None:
+    await asyncio.gather(_outbox_loop(stop_event), _poll_loop(stop_event))
 
 
 async def _wake_portline(stop_event: asyncio.Event) -> None:
@@ -175,10 +180,18 @@ async def _wake_portline(stop_event: asyncio.Event) -> None:
     log.warning("Portline did not wake up within the startup window")
 
 
+logger = logging.getLogger("maritera.main")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
+    redaction.install()  # again: uvicorn adds its handlers after import
     init_db()
     settings = get_settings()
+    if settings.app_env.lower() == "production" and settings.rate_limit_active and not (settings.rate_limit_redis_url or settings.gatekeeper_url):
+        logging.getLogger("maritera.main").warning(
+            "Rate limiting is per process (no RATE_LIMIT_REDIS_URL or GATEKEEPER_URL). "
+            "Run a single API instance, or configure Redis, before scaling out.")
     worker_tasks = []
     stop_event = asyncio.Event()
 
@@ -250,7 +263,10 @@ def root() -> dict:
 @app.get("/health", include_in_schema=False)
 def public_health() -> dict:
     storage = storage_status()
-    return {"status": "ok" if storage["status"] == "ok" else "degraded", "document_worker": document_worker_status(), "storage": storage}
+    settings_now = get_settings()
+    features = {"malware_scanning": settings_now.malware_scanner.lower(), "llm": settings_now.llm_provider.lower(),
+                "rate_limit": ratelimit.backend_name()}
+    return {"features": features, "status": "ok" if storage["status"] == "ok" else "degraded", "document_worker": document_worker_status(), "storage": storage}
 
 
 @app.get("/ready", include_in_schema=False)
@@ -264,5 +280,8 @@ def public_ready():
         storage = storage_status()
         body = {"status": "ready" if storage["status"] == "ok" else "not_ready", "database": "ok", "document_worker": worker, "storage": storage}
         return JSONResponse(body, status_code=200 if body["status"] == "ready" else 503)
+    except Exception:
+        logger.exception("readiness check failed")
+        return JSONResponse({"status": "not_ready", "database": "unavailable"}, status_code=503)
     finally:
         session.close()

@@ -15,10 +15,12 @@ from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
 from app.core.errors import AppError
+from app.db.session import get_session_factory
 from app.models.entities import (
     IntegrationCursor,
     OutboxEvent,
     PortlineJob,
+    RoadLegSnapshot,
     Shipment,
     ShipmentException,
     SyncRun,
@@ -135,6 +137,10 @@ def emit_exception_event(
     })
 
 
+def _aware(value: datetime) -> datetime:
+    return value if value.tzinfo else value.replace(tzinfo=UTC)
+
+
 def dispatch_outbox_events(
     session: Session,
     client: PortlineClient | None = None,
@@ -154,6 +160,8 @@ def dispatch_outbox_events(
         )
         .order_by(OutboxEvent.created_at.asc())
         .limit(limit)
+        # Two dispatchers (worker plus manual replay, or overlapping deploys) never take the same row.
+        .with_for_update(skip_locked=True)
     )
     events = session.scalars(query).all()
     if not events:
@@ -162,7 +170,22 @@ def dispatch_outbox_events(
     batch_id = str(uuid.uuid4())
     delivered_count = 0
 
+    # Per-job ordering: while an older event for a job is waiting for a retry, newer ones wait behind it.
+    selected = {ev.id for ev in events}
+    held: dict[str, datetime] = {}
+    waiting = session.execute(
+        select(OutboxEvent.id, OutboxEvent.job_ref, OutboxEvent.created_at)
+        .where(OutboxEvent.status == "pending", OutboxEvent.job_ref.in_({ev.job_ref for ev in events}))
+    ).all()
+    for row_id, job_ref, created in waiting:
+        created = _aware(created)
+        if row_id not in selected and (job_ref not in held or created < held[job_ref]):
+            held[job_ref] = created
+    blocked: set[str] = set()
+
     for ev in events:
+        if ev.job_ref in blocked or (ev.job_ref in held and held[ev.job_ref] < _aware(ev.created_at)):
+            continue
         started_at = utcnow()
         ev.attempts += 1
         try:
@@ -202,16 +225,15 @@ def dispatch_outbox_events(
                 exc,
             )
 
-            created_at = ev.created_at
-            if created_at is not None and created_at.tzinfo is None:
-                created_at = created_at.replace(tzinfo=UTC)
-            age_seconds = (utcnow() - created_at).total_seconds() if created_at else 0
-            if ev.attempts >= settings.outbox_max_attempts or age_seconds >= settings.outbox_retry_window_seconds:
+            # Attempts are the only dead-letter limit. An age limit would dead-letter an event that
+            # merely waited out a partner outage. With the 5 minute cap, 20 attempts span about an hour.
+            if ev.attempts >= settings.outbox_max_attempts:
                 ev.status = "dead_letter"
-                logger.error("Outbox event %s dead-lettered after %d attempts and %.1fs", ev.event_id, ev.attempts, age_seconds)
+                logger.error("Outbox event %s dead-lettered after %d attempts", ev.event_id, ev.attempts)
             else:
-                backoff = min(30.0, (2 ** ev.attempts) * 0.5) + random.uniform(0.01, 0.1)
+                backoff = min(300.0, (2 ** ev.attempts) * 0.5) + random.uniform(0.01, 0.1)
                 ev.next_retry_at = utcnow() + timedelta(seconds=backoff)
+                blocked.add(ev.job_ref)
 
             session.add(
                 SyncRun(
@@ -284,7 +306,9 @@ def ensure_job_known(session: Session, item: dict[str, Any]) -> bool:
         return False
     if session.scalar(select(PortlineJob.id).where(PortlineJob.job_ref == job_ref)) is not None:
         return False
-    process_inbound_portline_event(session, _job_created_envelope(item))
+    envelope = _job_created_envelope(item)
+    envelope["data"] = {**(envelope.get("data") or {}), "_channel": "poll"}
+    process_inbound_portline_event(session, envelope)
     return True
 
 
@@ -293,8 +317,12 @@ def sync_job_from_portline(session: Session, job_ref: str, client: PortlineClien
     client = client or PortlineClient()
     try:
         item = client.get_job(job_ref)
-    except AppError:
-        return False  # Portline does not know this job, or is unreachable
+    except (AppError, CircuitBreakerOpenError) as exc:
+        if isinstance(exc, AppError) and (exc.details or {}).get("upstream_status") == 404:
+            return False  # Portline answered: it does not know this job
+        # Unreachable, rate limited or failing: say so rather than claiming the job does not exist.
+        raise AppError("portline_unavailable", "Portline is unreachable or refusing requests. Try again shortly.",
+                       status=503) from exc
     if not item or not item.get("job_ref"):
         return False
     ensure_job_known(session, item)
@@ -302,10 +330,32 @@ def sync_job_from_portline(session: Session, job_ref: str, client: PortlineClien
     return True
 
 
+def _repair_truck_assignment(session: Session, item: dict[str, Any]) -> bool:
+    """Portline never lists truck.assigned in a job's events, so recover a missed one from the job record."""
+    truck = item.get("truck_name") or item.get("truck_id")
+    job_ref = item.get("job_ref")
+    if not truck or not job_ref:
+        return False
+    snapshot = session.get(RoadLegSnapshot, job_ref)
+    if snapshot is not None and snapshot.truck_reg_no:
+        return False
+    result = process_inbound_portline_event(session, {
+        "schema_version": "1",
+        "event_id": str(uuid.uuid5(uuid.NAMESPACE_URL, f"portline-truck:{job_ref}:{truck}")),
+        "job_ref": job_ref,
+        "event_type": "truck.assigned",
+        "occurred_at": str(item.get("updated_at") or datetime.now(UTC).isoformat()),
+        "source": "portline",
+        "data": {"job_ref": job_ref, "truck_name": item.get("truck_name") or "", "truck_id": item.get("truck_id") or "",
+                 "_channel": "poll"},
+    })
+    return result.get("status") == "processed"
+
+
 def _ingest_events(session: Session, client: PortlineClient, job_ref: str) -> int:
     ingested = 0
     for raw_event in client.get_job_events(job_ref) or []:
-        payload = raw_event if "schema_version" in raw_event else {
+        payload = dict(raw_event) if "schema_version" in raw_event else {
             "schema_version": "1",
             # Portline's event list has no event_id; derive a stable one so each poll is idempotent.
             "event_id": str(raw_event.get("event_id") or uuid.uuid5(
@@ -318,6 +368,8 @@ def _ingest_events(session: Session, client: PortlineClient, job_ref: str) -> in
             "source": "portline",
             "data": raw_event.get("payload") or raw_event.get("data") or {},
         }
+        # Mark the channel so the webhook copy of the same milestone is recognised as a duplicate.
+        payload["data"] = {**(payload.get("data") or {}), "_channel": "poll"}
         res = process_inbound_portline_event(session, payload)
         if res.get("status") in ("processed", "flagged"):
             ingested += 1
@@ -331,7 +383,9 @@ FULL_RECONCILE_EVERY = 30
 POLL_OVERLAP = timedelta(minutes=2)
 # Kept below Portline's default 120 requests/min per-API-key limit: each job costs one extra events call.
 POLL_PAGE_LIMIT = 100
-POLL_LEASE = timedelta(minutes=10)
+# Short, and renewed after every job and during every rate-limit wait (at most 65s apart). A poll killed
+# by a restart or deploy frees the lease within 90s instead of blocking all polling for the old 10 minutes.
+POLL_LEASE = timedelta(seconds=90)
 CURSOR_NAME = "portline_jobs"
 
 
@@ -343,6 +397,16 @@ def poll_repair_portline_jobs(
 ) -> dict[str, Any]:
     """Poll Portline for jobs and ingest any missing events without duplicates."""
     client = client or PortlineClient()
+    client.rate_limit_waits = 30  # a full reconcile is one request per job, so expect 429s
+
+    def _renew_lease() -> None:
+        # Separate connection: the poll's own transaction state must not be touched from inside the client.
+        with get_session_factory()() as lease_session:
+            lease_session.execute(update(IntegrationCursor).where(IntegrationCursor.name == CURSOR_NAME)
+                                  .values(locked_until=datetime.now(UTC) + POLL_LEASE))
+            lease_session.commit()
+
+    client.heartbeat = _renew_lease
     started = datetime.now(UTC)
 
     # Preserve the small pure-call compatibility path; production workers always pass a session.
@@ -403,6 +467,7 @@ def _is_invalid_cursor(exc: AppError) -> bool:
 def _poll_locked(session: Session, client: PortlineClient, updated_since: datetime | None, full: bool, started: datetime) -> dict[str, Any]:
     repaired_jobs = ingested_events = created_jobs = jobs_inspected = 0
     truncated = False
+    failed_jobs: list[str] = []
     cursor_row = session.get(IntegrationCursor, CURSOR_NAME)
     session.refresh(cursor_row)
     cursor_row.poll_count += 1
@@ -446,8 +511,28 @@ def _poll_locked(session: Session, client: PortlineClient, updated_since: dateti
             job_ref = item.get("job_ref")
             if not job_ref:
                 continue
-            created = ensure_job_known(session, item)
-            new_events = _ingest_events(session, client, job_ref)
+            session.execute(update(IntegrationCursor).where(IntegrationCursor.name == CURSOR_NAME)
+                            .values(locked_until=datetime.now(UTC) + POLL_LEASE))  # heartbeat
+            session.commit()
+            try:
+                created = ensure_job_known(session, item)
+                new_events = _ingest_events(session, client, job_ref)
+                new_events += 1 if _repair_truck_assignment(session, item) else 0
+            except CircuitBreakerOpenError:
+                raise  # partner is down: stop here and resume from the durable cursor
+            except Exception as exc:
+                # One bad record must not block every job behind it. It is recorded, and because the
+                # watermark is held back below it is re-read by the next poll.
+                session.rollback()
+                if (isinstance(exc, AppError) and exc.code == "portline_request_failed"
+                        and (exc.details or {}).get("upstream_status") not in {400, 404, 409, 422}):
+                    raise  # outage, auth or rate limit: every remaining job would fail the same way
+                logger.warning("portline poll: job %s failed: %s", job_ref, exc)
+                failed_jobs.append(job_ref)
+                session.add(SyncRun(connector="portline_poll", batch_id=str(uuid.uuid4()), shipment_reference=job_ref,
+                                    attempt_no=1, status="error", error_message=str(exc)[:500], started_at=utcnow()))
+                session.commit()
+                continue
             ingested_events += new_events
             created_jobs += 1 if created else 0
             if created or new_events:
@@ -467,11 +552,13 @@ def _poll_locked(session: Session, client: PortlineClient, updated_since: dateti
         cursor_row.next_cursor = None
         cursor_row.query_started_at = None
         cursor_row.query_since = None
-        if not truncated:
+        if not truncated and not failed_jobs:
             cursor_row.watermark = query_started
         session.commit()
         break
     stats = {"jobs_inspected": jobs_inspected, "jobs_repaired": repaired_jobs, "events_ingested": ingested_events, "jobs_created": created_jobs}
     if truncated:
         stats["truncated"] = True
+    if failed_jobs:
+        stats["jobs_failed"] = len(failed_jobs)
     return stats

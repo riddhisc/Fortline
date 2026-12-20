@@ -26,6 +26,33 @@ export const AUTH_REQUIRED_EVENT = "fortline:auth-required";
 
 const apiUrl = (path: string) => `${API_BASE_URL}/api/v1${path}`;
 
+/**
+ * Cookie sessions keep the refresh token in an HttpOnly cookie and the access token in memory, so
+ * page scripts cannot steal a long-lived credential. They need the SPA and API to be same-site:
+ * same origin (no VITE_API_URL), or sibling subdomains with VITE_COOKIE_AUTH=true. Cross-site
+ * deployments (two *.onrender.com services) keep the stored-token flow, because browsers block
+ * third-party cookies.
+ */
+const COOKIE_AUTH = import.meta.env.VITE_COOKIE_AUTH === "true" || !API_BASE_URL;
+const CREDENTIALS: RequestCredentials = COOKIE_AUTH ? "include" : "same-origin";
+const authHeaders = (): Record<string, string> => ({
+  "Content-Type": "application/json",
+  ...(COOKIE_AUTH ? { "X-Auth-Mode": "cookie" } : {}),
+});
+
+let memoryToken: string | null = null;
+const getAccessToken = () => (COOKIE_AUTH ? memoryToken : localStorage.getItem(TOKEN_KEY));
+function setAccessToken(token: string | null) {
+  if (COOKIE_AUTH) memoryToken = token;
+  else if (token) localStorage.setItem(TOKEN_KEY, token);
+  else localStorage.removeItem(TOKEN_KEY);
+}
+// Tokens left behind by earlier builds are removed once cookie sessions are in use.
+if (COOKIE_AUTH && typeof localStorage !== "undefined") {
+  localStorage.removeItem(TOKEN_KEY);
+  localStorage.removeItem(REFRESH_KEY);
+}
+
 async function readJson(response: Response): Promise<any> {
   const text = await response.text();
   if (!text) return null;
@@ -41,7 +68,8 @@ async function startSession(path: string, body?: unknown, keepRefresh = true): P
   try {
     response = await fetchWithWake(apiUrl(path), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
+      headers: authHeaders(),
+      credentials: CREDENTIALS,
       body: body === undefined ? undefined : JSON.stringify(body),
     });
   } catch {
@@ -56,29 +84,37 @@ async function startSession(path: string, body?: unknown, keepRefresh = true): P
     );
   }
   if (!data?.access_token) throw new ApiError("The server answered, but not like the MARITERA API. Check that VITE_API_URL points at the API service.");
-  localStorage.setItem(TOKEN_KEY, data.access_token);
+  setAccessToken(data.access_token);
   // The shared demo account is not remembered: when its short access token expires the sign-in screen returns.
-  if (keepRefresh && data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
+  if (!COOKIE_AUTH && keepRefresh && data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
   else localStorage.removeItem(REFRESH_KEY);
 }
 
-/** Trade the stored refresh token for a new access token. Returns false if there is none or it expired. */
-async function refreshSession(): Promise<boolean> {
-  const refresh = localStorage.getItem(REFRESH_KEY);
-  if (!refresh) return false;
+/** Trade the refresh token (cookie or stored) for a new access token. False if there is none or it expired. */
+let refreshing: Promise<boolean> | null = null;
+function refreshSession(): Promise<boolean> {
+  // Parallel 401s share one rotation, so a token is never presented twice.
+  refreshing ??= doRefresh().finally(() => { refreshing = null; });
+  return refreshing;
+}
+
+async function doRefresh(): Promise<boolean> {
+  const refresh = COOKIE_AUTH ? null : localStorage.getItem(REFRESH_KEY);
+  if (!COOKIE_AUTH && !refresh) return false;
   try {
     const response = await fetchWithWake(apiUrl("/auth/refresh"), {
       method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refresh_token: refresh }),
+      headers: authHeaders(),
+      credentials: CREDENTIALS,
+      body: JSON.stringify(refresh ? { refresh_token: refresh } : {}),
     });
     const data = await readJson(response);
     if (!response.ok || !data?.access_token) {
       localStorage.removeItem(REFRESH_KEY);
       return false;
     }
-    localStorage.setItem(TOKEN_KEY, data.access_token);
-    if (data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
+    setAccessToken(data.access_token);
+    if (!COOKIE_AUTH && data.refresh_token) localStorage.setItem(REFRESH_KEY, data.refresh_token);
     return true;
   } catch {
     return false;
@@ -104,10 +140,22 @@ export async function authOptions(): Promise<{ demo_login: boolean }> {
 }
 
 /** On a deployed build (VITE_API_URL set) there is no auto-login, so no token means the sign-in screen. */
-export const needsSignInUpfront = () => Boolean(API_BASE_URL) && !localStorage.getItem(TOKEN_KEY);
+// With cookie sessions the page cannot see whether one exists; the first request finds out.
+export const needsSignInUpfront = () => !COOKIE_AUTH && !getAccessToken();
 
 export function logout() {
-  localStorage.removeItem(TOKEN_KEY);
+  const refresh = COOKIE_AUTH ? null : localStorage.getItem(REFRESH_KEY);
+  // Revoke server-side too. The UI signs out immediately even if the server cannot be reached.
+  if (COOKIE_AUTH || refresh) {
+    void Promise.resolve(fetch(apiUrl("/auth/logout"), {
+      method: "POST",
+      headers: authHeaders(),
+      credentials: CREDENTIALS,
+      body: JSON.stringify(refresh ? { refresh_token: refresh } : {}),
+      keepalive: true,
+    })).catch(() => undefined);
+  }
+  setAccessToken(null);
   localStorage.removeItem(REFRESH_KEY);
   window.dispatchEvent(new Event(AUTH_REQUIRED_EVENT));
 }
@@ -123,13 +171,12 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
       /* fall through: the request below will report 401 and the sign-in screen opens */
     }
   };
-  if (!localStorage.getItem(TOKEN_KEY)) await autoLogin();
+  if (!getAccessToken() && !(COOKIE_AUTH && (await refreshSession()))) await autoLogin();
 
   const send = () => {
     const headers = new Headers(init.headers);
-    const accessToken = localStorage.getItem(TOKEN_KEY);
+    const accessToken = getAccessToken();
     if (accessToken) headers.set("Authorization", `Bearer ${accessToken}`);
-    headers.set("X-Actor", "authenticated-user");
     if (init.body && !(init.body instanceof FormData)) headers.set("Content-Type", "application/json");
     return fetchWithWake(apiUrl(path), { ...init, headers });
   };
@@ -145,9 +192,9 @@ async function request<T>(path: string, init: RequestInit = {}): Promise<T> {
 
   let response = await sendOrExplain();
   if (response.status === 401) {
-    localStorage.removeItem(TOKEN_KEY);
+    setAccessToken(null);
     if (!(await refreshSession())) await autoLogin();
-    if (localStorage.getItem(TOKEN_KEY)) response = await sendOrExplain();
+    if (getAccessToken()) response = await sendOrExplain();
   }
   const data = await readJson(response);
   if (response.status === 401) {

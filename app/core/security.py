@@ -4,7 +4,7 @@ from uuid import UUID
 
 import jwt
 from argon2 import PasswordHasher
-from fastapi import Depends, Header
+from fastapi import Depends
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
 
 from app.core.config import get_settings
@@ -46,10 +46,19 @@ def create_refresh_token(user: User) -> str:
 
 
 def decode_token(token: str, expected_type: str = "access") -> dict:
-    try:
-        payload = jwt.decode(token, get_settings().jwt_secret_key, algorithms=[get_settings().jwt_algorithm])
-    except jwt.PyJWTError as exc:
-        raise AppError("unauthorized", "Invalid or expired token.", status=401) from exc
+    settings = get_settings()
+    payload, failure = None, None
+    for key in filter(None, (settings.jwt_secret_key, settings.jwt_secret_key_previous)):
+        try:
+            payload = jwt.decode(token, key, algorithms=[settings.jwt_algorithm], options={"require": ["exp", "sub"]})
+            break
+        except jwt.InvalidSignatureError as exc:
+            failure = exc  # may have been signed with the previous key
+        except jwt.PyJWTError as exc:
+            failure = exc
+            break
+    if payload is None:
+        raise AppError("unauthorized", "Invalid or expired token.", status=401) from failure
     if payload.get("type") != expected_type or not payload.get("sub"):
         raise AppError("unauthorized", "Invalid token type.", status=401)
     return payload
@@ -85,5 +94,6 @@ def require_api_key(user: User = Depends(current_user)) -> str:
     return user.email
 
 
-def actor_header(x_actor: str = Header(default="", alias="X-Actor")) -> str:
-    return x_actor.strip() or "authenticated-user"
+def actor_header(user: User = Depends(current_user)) -> str:
+    """Audit actor. Taken from the verified token; a client-supplied X-Actor header is ignored."""
+    return user.email

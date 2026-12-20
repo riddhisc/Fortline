@@ -1,3 +1,4 @@
+from datetime import UTC, datetime
 from pathlib import Path
 
 from app.core.config import get_settings
@@ -29,6 +30,10 @@ class LocalStorage:
 
     def exists(self, key: str) -> bool:
         return self.path(key).is_file()
+
+    def list_objects(self) -> list[tuple[str, datetime]]:
+        return [(p.relative_to(self.root).as_posix(), datetime.fromtimestamp(p.stat().st_mtime, UTC))
+                for p in self.root.rglob("*") if p.is_file()]
 
     def health(self) -> dict:
         self.root.mkdir(parents=True, exist_ok=True)

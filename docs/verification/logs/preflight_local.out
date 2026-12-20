@@ -1,0 +1,51 @@
+################ A. valid production config, NO S3 / ClamAV / LLM / Portline credentials (today's reality)
+BLOCKED  LLM_API_KEY configured (the API will not start without it)                  set it in the Render dashboard
+BLOCKED  S3 bucket and credentials configured (the API will not start without them)  set it in the Render dashboard
+PASS     APP_ENV=production                                                          production
+PASS     demo mode and simulator are off                                             
+PASS     database is PostgreSQL                                                      localhost/fl
+PASS     HMAC_REQUIRE_V2=true (rejects v1-only signatures)                           
+PASS     CORS_ORIGINS are exact https origins                                        https://app.example.com
+PASS     refresh cookie SameSite=lax                                                 same-site deployment
+LOCAL    database reachable, migrated to head                                        011_foreign_key_indexes (head 011_foreign_key_indexes)
+PASS     foreign-key indexes present (migration 011)                                 
+BLOCKED  S3 write/read, encryption, anonymous-access and least-privilege checks      needs the S3 credentials
+BLOCKED  clamd reachable, official signatures, EICAR rejected                        CLAMAV_HOST is not set
+BLOCKED  real model call (needs LLM_API_KEY)                                         groq
+WARN     rate limiting is per process (no RATE_LIMIT_REDIS_URL)                      run ONE API instance
+BLOCKED  PORTLINE_BASE_URL and PORTLINE_API_KEY configured                           
+BLOCKED  public HTTPS endpoint checks                                                re-run with --public-url https://<api-host>
+BLOCKED  production database backup and restore drill                                run scripts/backup_restore_drill.sh against a scratch database
+
+PASS=7  FAIL=0  BLOCKED=8  WARN=1  LOCAL=1
+LOCAL results prove the code path only. They are not verification of the real provider.
+exit=2
+
+################ B. local stand-ins (moto S3, clamd+EICAR test signature, local Redis, local Portline)
+upload rejected by malware scanner: stream: Eicar-Test-Signature.UNOFFICIAL FOUND
+PASS     APP_ENV=production                                                   production
+PASS     demo mode and simulator are off                                      
+PASS     database is PostgreSQL                                               localhost/fl
+PASS     HMAC_REQUIRE_V2=true (rejects v1-only signatures)                    
+PASS     CORS_ORIGINS are exact https origins                                 https://app.example.com
+PASS     refresh cookie SameSite=lax                                          same-site deployment
+LOCAL    database reachable, migrated to head                                 011_foreign_key_indexes (head 011_foreign_key_indexes)
+PASS     foreign-key indexes present (migration 011)                          
+LOCAL    S3 write then read round trip                                        http://127.0.0.1:5055
+PASS     object is encrypted at rest                                          AES256
+LOCAL    anonymous read of the object is refused                              HTTP 403
+WARN     app credentials cannot read the bucket policy (least privilege)      An error occurred (NoSuchBucketPolicy) when calling the GetBucketPolicy operatio
+WARN     app credentials cannot read the bucket versioning (least privilege)  they can: remove admin rights
+BLOCKED  bucket is private, versioned, encrypted by default, TLS-only         check with ADMIN credentials: see docs/PRODUCTION_STORAGE.md section 1
+FAIL     clamd answers with a signature database                              ClamAV 1.5.5
+LOCAL    the EICAR test file is rejected (422)                                malware_detected
+FAIL     a real LLM provider is configured                                    LLM_PROVIDER=fake
+LOCAL    Redis rate-limit store works                                         redis
+LOCAL    Portline accepts the API key (GET /api/jobs)                         http://127.0.0.1:8101 items=1
+LOCAL    public /ready over HTTPS                                             HTTP 200
+PASS     webhook with a bad signature is rejected                             HTTP 401
+BLOCKED  production database backup and restore drill                         run scripts/backup_restore_drill.sh against a scratch database
+
+PASS=9  FAIL=2  BLOCKED=2  WARN=2  LOCAL=7
+LOCAL results prove the code path only. They are not verification of the real provider.
+exit=1

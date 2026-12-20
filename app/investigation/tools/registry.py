@@ -68,6 +68,8 @@ def delays_by_port(session: Session, args: dict, today: date) -> list[dict]:
     port = (args.get("port") or "").strip().lower()
     grouped: dict[str, dict] = {}
     for shipment in _load(session):
+        if args.get("assigned_to") and shipment.assigned_to != args["assigned_to"]:
+            continue
         if not _in_window(shipment.created_at, args["date_from"], args["date_to"]):
             continue
         if port and shipment.destination_port.lower() != port:

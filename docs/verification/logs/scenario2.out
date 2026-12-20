@@ -1,0 +1,9 @@
+08:59:24 fresh Fortline DB, started (final code, 90s lease)
+09:00:09 before kill: portline jobs: 532  fortline jobs: 119  job.created processed: 119  dup: 0  429s: 172  lease: t
+09:00:09 KILLED fortline with SIGKILL mid-poll
+09:00:12 restarted
+09:01:43 RESUMED: 212 jobs (was 119 at restart) after ~90s
+09:04:58 portline jobs: 532  fortline jobs: 532  job.created processed: 532  dup: 0  429s: 206  lease: f
+09:05:13 final: portline jobs: 532  fortline jobs: 532  job.created processed: 532  dup: 0  429s: 206  lease: f
+09:05:13 events per milestone type (processed): 
+09:05:13 DONE

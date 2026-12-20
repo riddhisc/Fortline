@@ -9,11 +9,12 @@ from __future__ import annotations
 import os
 import sys
 
-from alembic import command
 from alembic.autogenerate import compare_metadata
 from alembic.config import Config
 from alembic.migration import MigrationContext
 from sqlalchemy import create_engine
+
+from alembic import command
 
 ROLLBACK_FLOOR = "005_portline_integration"
 

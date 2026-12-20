@@ -28,6 +28,13 @@ class CircuitState(str, Enum):  # noqa: UP042 - preserve serialized enum behavio
     HALF_OPEN = "HALF_OPEN"
 
 
+def _retry_after_seconds(value: str | None) -> float:
+    try:
+        return min(65.0, max(1.0, float(value or 5)))
+    except ValueError:
+        return 5.0
+
+
 class CircuitBreakerOpenError(AppError):
     def __init__(self, message: str = "Circuit breaker is OPEN. Portline is temporarily unreachable."):
         super().__init__(code="circuit_breaker_open", message=message, status=503)
@@ -104,6 +111,9 @@ class PortlineClient:
         self.timeout = timeout if timeout is not None else settings.portline_timeout_seconds
         self.max_retries = max_retries if max_retries is not None else settings.portline_max_retries
         self.circuit_breaker = circuit_breaker or _GLOBAL_CIRCUIT_BREAKER
+        # How many 429 responses to sit out. Zero for interactive calls; the poller raises it.
+        self.rate_limit_waits = 0
+        self.heartbeat = None  # called before each rate-limit wait, so a caller holding a lease can renew it
 
     def _sign_request(
         self,
@@ -154,16 +164,18 @@ class PortlineClient:
             if json_data is not None
             else b""
         )
-        headers = self._sign_request(
-            content=raw_body,
-            method=method,
-            target=httpx.URL(url, params=params).raw_path.decode(),
-            request_id=request_id,
-            idempotency_key=idempotency_key,
-        )
-
         last_error: Exception | None = None
-        for attempt in range(1, self.max_retries + 1):
+        attempt, rate_limit_waits = 0, 0
+        while attempt < self.max_retries:
+            attempt += 1
+            # Signed per attempt so a long rate-limit wait cannot make the timestamp stale.
+            headers = self._sign_request(
+                content=raw_body,
+                method=method,
+                target=httpx.URL(url, params=params).raw_path.decode(),
+                request_id=request_id,
+                idempotency_key=idempotency_key,
+            )
             try:
                 with httpx.Client(timeout=self.timeout) as client:
                     resp = client.request(
@@ -181,7 +193,25 @@ class PortlineClient:
                         response=resp,
                     )
 
-                if 400 <= resp.status_code < 500 and resp.status_code != 429:
+                if resp.status_code == 429:
+                    # The partner is healthy and asking us to slow down: not a failure for the breaker.
+                    wait = _retry_after_seconds(resp.headers.get("Retry-After"))
+                    if rate_limit_waits < self.rate_limit_waits:
+                        rate_limit_waits += 1
+                        attempt -= 1
+                        logger.info("Portline rate limit on %s, waiting %.0fs", path, wait)
+                        if self.heartbeat:
+                            self.heartbeat()
+                        time.sleep(wait)
+                        continue
+                    raise AppError(
+                        code="portline_request_failed",
+                        message=f"Portline is rate limiting {method} {path}",
+                        status=502,
+                        details={"upstream_status": 429},
+                    )
+
+                if 400 <= resp.status_code < 500:
                     # Portline answered and rejected the request (bad credentials, unknown job, invalid
                     # payload). Retrying cannot help, and it is not an outage, so do not trip the breaker.
                     self.circuit_breaker.record_success()

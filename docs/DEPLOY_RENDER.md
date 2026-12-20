@@ -64,9 +64,20 @@ Set these in the Render API service. Values marked secret must be entered in Ren
 | `DOCUMENT_STORAGE_SECRET_KEY` | provider secret key | Yes |
 | `DOCUMENT_STORAGE_SSE` | `AES256` (default), `aws:kms`, or `none` for providers that reject the header | No |
 | `DEMO_MODE` | `false` | No |
-| `LLM_PROVIDER` | `fake` | No |
-| `LLM_API_KEY` | blank when using `fake` | Yes |
-| `LLM_MODEL` | provider model name | No |
+| `LLM_PROVIDER` | `groq` (production) or `fake` (tests/demo only). With `groq` the API refuses to start without `LLM_API_KEY` | No |
+| `LLM_API_KEY` | provider key (required for `groq`) | Yes |
+| `LLM_MODEL` | provider model name (default `llama-3.3-70b-versatile`) | No |
+| `LLM_TIMEOUT_SECONDS` | `20` | No |
+| `MALWARE_SCANNER` | `clamav` (default `none`; see `docs/MALWARE_SCANNING.md`) | No |
+| `CLAMAV_HOST` / `CLAMAV_PORT` | clamd private-service host / `3310` | No |
+| `JWT_SECRET_KEY_PREVIOUS` | old signing key, only while rotating | Yes |
+| `PORTLINE_TO_FORTLINE_SECRET_PREVIOUS` | old inbound HMAC secret, only while rotating | Yes |
+| `HMAC_REQUIRE_V2` | `true` once Portline signs with v2 (it does); rejects v1-only signatures | No |
+| `POLL_REPAIR_INTERVAL_SECONDS` | `60` | No |
+| `RATE_LIMIT_ENABLED` | `true` | No |
+| `RATE_LIMIT_REDIS_URL` | blank for one instance; `rediss://…` for several | Yes |
+| `VITE_COOKIE_AUTH` (static site) | `false` profile A, `true` profile B; build-time | No |
+| `REFRESH_COOKIE_SAMESITE` / `REFRESH_COOKIE_SECURE` | `lax` / `true` (see Sessions below) | No |
 | `APP_NAME` | `MARITERA` (checked-in default) | No |
 | `FORTLINE_PUBLIC_URL` | `https://<your-api-service>.onrender.com` | No |
 | `ENABLE_SIMULATOR` | `false` | No |
@@ -77,8 +88,7 @@ Set these in the Render API service. Values marked secret must be entered in Ren
 | `PORTLINE_TO_FORTLINE_SECRET` | existing inbound HMAC secret | Yes |
 | `PORTLINE_INBOUND_API_KEY` | existing inbound webhook key | Yes |
 | `PORTLINE_TIMEOUT_SECONDS` | `30` | No |
-| `OUTBOX_RETRY_WINDOW_SECONDS` | `180` | No |
-| `OUTBOX_MAX_ATTEMPTS` | `20` | No |
+| `OUTBOX_MAX_ATTEMPTS` | `20` (about one hour of retries; the old `OUTBOX_RETRY_WINDOW_SECONDS` no longer exists) | No |
 
 Optional tuning variables are also read from `app/core/config.py`: `SYNC_BACKOFF_SECONDS`,
 `SYNC_TIMEOUT_SECONDS`, `MAX_UPLOAD_BYTES`, `JWT_ALGORITHM`, `ACCESS_TOKEN_MINUTES`,
@@ -154,3 +164,46 @@ For a demo on the free tier without S3, set these in the Render dashboard instea
 | `DEMO_MODE` / `ENABLE_SIMULATOR` / `DEMO_LOGIN_ENABLED` | as needed for the demo |
 
 Files stored under `DOCUMENT_STORAGE_PATH` on Render's free tier are lost on every restart. For real production keep `APP_ENV=production`, set the three demo flags to `false` and configure the S3 variables listed above.
+
+
+## Sessions and cookies
+The browser app has two session modes, chosen when the static site is **built** (`VITE_COOKIE_AUTH`, `VITE_API_URL`).
+Two `*.onrender.com` services are different *sites* (`onrender.com` is a public suffix), so the browser will not send a cookie between them.
+
+| Profile | Hosts | Web build | API | Tokens |
+|---|---|---|---|---|
+| **A** (default blueprint) | `*.onrender.com` x 2 | `VITE_COOKIE_AUTH=false`, `VITE_API_URL=https://<api>.onrender.com` | `CORS_ORIGINS=https://<web>.onrender.com` | in `localStorage` (readable by any script in the page); set `ACCESS_TOKEN_MINUTES=15` |
+| **B** (recommended) | one registrable domain, e.g. `app.example.com` + `api.example.com` | `VITE_COOKIE_AUTH=true`, `VITE_API_URL=https://api.example.com` | `CORS_ORIGINS=https://app.example.com`, `REFRESH_COOKIE_SAMESITE=lax`, `REFRESH_COOKIE_SECURE=true` | refresh token in an HttpOnly Secure cookie, access token in memory only |
+| **C** | same origin through a reverse proxy (the Docker Compose nginx does this) | `VITE_API_URL` empty | any | as B. Whether a Render static-site rewrite can proxy an external origin is **not verified** |
+
+`REFRESH_COOKIE_SAMESITE=none` exists but is **not recommended**: it relies on third-party cookies, which Safari and others block.
+Cookie-authenticated requests are accepted only from same-origin browsers (`Sec-Fetch-Site: same-origin`) or an `Origin` listed in `CORS_ORIGINS`; anything else gets 403.
+Sign out revokes the refresh token on the server in both modes. Access tokens are stateless and stay valid until they expire (`ACCESS_TOKEN_MINUTES`, default 30).
+Verified in real Chromium (local): profile B behaviour (session survives reload, HttpOnly cookie, nothing in `localStorage`), profile A behaviour (tokens in `localStorage`),
+and that cookie mode on a cross-site pair loses the session on reload. **Not verified:** a real custom domain on Render. Exact steps: `MARITERA_FINAL_STAGING_CHECKLIST.md`, section 2.
+
+## Secret rotation
+- `JWT_SECRET_KEY`: set the new value, put the old one in `JWT_SECRET_KEY_PREVIOUS`, deploy. Tokens signed with the old
+  key keep working until they expire; remove the old key after the longest token lifetime.
+- Portline HMAC secret: same pattern with `PORTLINE_TO_FORTLINE_SECRET` / `_PREVIOUS`; agree the cut-over with Portline.
+- Storage and LLM keys: create the new key, update Render, redeploy, verify, then revoke the old key.
+- Never commit `.env`; `.gitignore` excludes it. Logs redact bearer tokens, JWTs, passwords, API keys and DSN passwords.
+
+## Scaling and rate limiting
+- **One API instance (default):** the built-in limiter keeps its counters in the process, which is correct for one instance. Keep `numInstances` at 1.
+- **More than one instance:** set `RATE_LIMIT_REDIS_URL` (`rediss://…`, internal network only). Counters are then shared by all instances using an atomic Redis sliding window on the
+  Redis server's clock. If Redis is unreachable the API keeps serving and falls back to per-process counters (it logs a warning). `/health` reports `features.rate_limit` as `redis`, `local` or `disabled`.
+  The existing Gatekeeper option (`GATEKEEPER_URL`) is still supported and independent of Redis.
+- Verified locally against a real `redis-server` (two processes sharing one limit; 16 concurrent callers never exceed it; fallback when Redis is down). **Not verified** against Render Key Value.
+  The blueprint contains a commented-out `keyvalue` block you can enable; it adds a paid service and is not required for one instance.
+- Behind Render, the visitor's IP comes from `CF-Connecting-IP` (`CLIENT_IP_HEADER`, default). If the log warns that the header is missing, set the correct header.
+- The document worker, the outbox and the poller use database leases and row locks and are safe to run in more than one process.
+- A full Portline reconcile makes one request per job and Portline allows 600 requests a minute per IP, so Fortline waits on `429` instead of failing: a first sync of several hundred jobs takes minutes.
+
+## Preflight
+`python scripts/staging_preflight.py --public-url https://<api-host>` checks configuration, database, storage, ClamAV, the LLM, Redis, Portline and the public endpoint, and prints
+PASS / FAIL / BLOCKED / WARN / LOCAL. Exit 0 means ready. BLOCKED means a credential or service is missing (not a pass); LOCAL means the service is on this machine (not the real provider).
+
+## Multi-tenancy
+MARITERA is **single-tenant**. Roles control what a user may do (admin, analyst) or see (viewer: assigned shipments only);
+there is no organisation boundary between customers. Do not host several customers in one deployment.

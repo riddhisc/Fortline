@@ -11,6 +11,7 @@ from app.investigation.verifier import verify_claims
 from app.investigation.writer import write_answer
 from app.models.entities import Investigation, InvestigationClaim, InvestigationStep
 from app.services.audit import write_audit
+from app.services.llm_summary import summarise
 
 CAPABLE = (
     "Why were shipments through Mundra delayed this week?",
@@ -73,6 +74,12 @@ def run_investigation(
                 verified=bool(claim.get("verified")),
             )
         )
+    provider = "template"
+    if not plan["refusal"]:
+        confirmed = [c["text"] for c in verified if c["label"] == "confirmed" and c.get("verified")]
+        wording, provider = summarise(question, confirmed)
+        if wording:
+            draft["summary"] = wording
     record.answer_summary = draft["summary"]
     record.limitations = draft["limitations"]
     record.recommended_actions = draft["recommended_actions"]
@@ -80,7 +87,7 @@ def run_investigation(
     record.completed_at = datetime.now(UTC)
     record.prompt_log = {
         "planner": "keyword",
-        "provider": "template",
+        "provider": provider,
         "question": question,
         "verification": verify_log,
         "duration_ms": int((time.perf_counter() - started) * 1000),

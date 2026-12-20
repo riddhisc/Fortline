@@ -90,6 +90,9 @@ def revoke_by_token(session: Session, token: str) -> None:
 
 def require_trusted_origin(request: Request) -> None:
     """CSRF defence for cookie-authenticated requests: the Origin must be an allowed SPA origin."""
+    # Set by the browser and not writable by page scripts, so it also covers reverse-proxy setups.
+    if request.headers.get("sec-fetch-site") == "same-origin":
+        return
     origin = request.headers.get("origin")
     if not origin:
         referer = request.headers.get("referer", "")

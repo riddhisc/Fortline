@@ -1,6 +1,7 @@
 """Dashboard KPI aggregation and rule-impact preview."""
 
 from datetime import date, timedelta
+from uuid import UUID
 
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
@@ -12,10 +13,15 @@ from app.services.scan import load_shipments, to_view
 from app.services.settings_store import settings_map
 
 
-def dashboard_summary(session: Session) -> dict:
-    open_rows = list(
-        session.scalars(select(ShipmentException).where(ShipmentException.status == "open")).all()
-    )
+def dashboard_summary(session: Session, assigned_to: UUID | None = None) -> dict:
+    """KPIs for the whole team, or only for ``assigned_to``'s shipments when given."""
+    exceptions = select(ShipmentException).where(ShipmentException.status == "open")
+    shipments = select(func.count()).select_from(Shipment)
+    if assigned_to is not None:
+        mine = select(Shipment.id).where(Shipment.assigned_to == assigned_to)
+        exceptions = exceptions.where(ShipmentException.shipment_id.in_(mine))
+        shipments = shipments.where(Shipment.assigned_to == assigned_to)
+    open_rows = list(session.scalars(exceptions).all())
     by_rule: dict[str, int] = {}
     by_severity = {"high": 0, "medium": 0, "low": 0}
     for row in open_rows:
@@ -26,14 +32,16 @@ def dashboard_summary(session: Session) -> dict:
     today = date.today()
     delay_rows = delays_by_port(
         session,
-        {"date_from": today - timedelta(days=30), "date_to": today},
+        {"date_from": today - timedelta(days=30), "date_to": today, "assigned_to": assigned_to},
         today,
     )
-    recent = session.scalars(select(AuditLog).order_by(AuditLog.timestamp.desc()).limit(8)).all()
-    sync_fails = (
-        session.scalar(select(func.count()).select_from(SyncRun).where(SyncRun.status != "success")) or 0
-    )
-    shipment_count = session.scalar(select(func.count()).select_from(Shipment)) or 0
+    recent, sync_fails = [], 0  # team-wide activity is not shown to scoped users
+    if assigned_to is None:
+        recent = session.scalars(select(AuditLog).order_by(AuditLog.timestamp.desc()).limit(8)).all()
+        sync_fails = (
+            session.scalar(select(func.count()).select_from(SyncRun).where(SyncRun.status != "success")) or 0
+        )
+    shipment_count = session.scalar(shipments) or 0
     return {
         "kpis": {
             "open_exceptions": len(open_rows),

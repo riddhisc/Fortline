@@ -9,6 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, Depends, Header, Request, status
 from sqlalchemy.orm import Session
 
+from app.core.access import can_see_shipment, is_scoped, visible_job_refs
 from app.core.config import get_settings
 from app.core.errors import AppError
 from app.core.security import current_user, require_roles
@@ -25,10 +26,17 @@ router = APIRouter(tags=["Portline Integrations"])
 
 @router.get("/api/jobs/{job_ref}/journey", summary="Return the combined road and ocean journey")
 @router.get("/api/v1/jobs/{job_ref}/journey", include_in_schema=False)
-def job_journey(job_ref: str, session: Session = Depends(get_db), _user=Depends(current_user)) -> dict:
+def job_journey(job_ref: str, session: Session = Depends(get_db), user=Depends(current_user)) -> dict:
+    from sqlalchemy import select
+
+    from app.models.entities import Shipment
     from app.services.journey import get_job_journey
     from app.services.portline_outbox import sync_job_from_portline
 
+    if is_scoped(user):
+        shipment = session.scalar(select(Shipment).where(Shipment.job_ref == job_ref))
+        if not can_see_shipment(user, shipment):
+            raise AppError("job_not_found", f"Job {job_ref} was not found in MARITERA.", status=404)
     try:
         return get_job_journey(session, job_ref)
     except AppError as exc:
@@ -42,12 +50,15 @@ def job_journey(job_ref: str, session: Session = Depends(get_db), _user=Depends(
 
 @router.get("/api/integrations/portline/jobs", summary="List known Portline job references for lookup")
 @router.get("/api/v1/integrations/portline/jobs", include_in_schema=False)
-def known_portline_jobs(session: Session = Depends(get_db), _user=Depends(current_user)) -> list[dict]:
+def known_portline_jobs(session: Session = Depends(get_db), user=Depends(current_user)) -> list[dict]:
     from sqlalchemy import select
 
     from app.models.entities import PortlineJob, Shipment
 
-    jobs = session.scalars(select(PortlineJob).order_by(PortlineJob.job_ref)).all()
+    query = select(PortlineJob).order_by(PortlineJob.job_ref)
+    if is_scoped(user):
+        query = query.where(PortlineJob.job_ref.in_(visible_job_refs(user)))
+    jobs = session.scalars(query).all()
     refs = [job.job_ref for job in jobs]
     containers = {
         row.job_ref: row.container_no
@@ -160,13 +171,17 @@ async def receive_portline_event(
     raw_path = request.scope.get("raw_path") or request.url.path.encode()
     query = request.scope.get("query_string") or b""
     target = raw_path.decode() + (f"?{query.decode()}" if query else "")
-    verify_hmac_signature(
-        raw_body=raw_body,
-        signature_header=x_signature,
-        secret=settings.portline_to_fortline_secret,
-        method=request.method,
-        target=target,
-    )
+    secrets_to_try = [settings.portline_to_fortline_secret]
+    if settings.portline_to_fortline_secret_previous:
+        secrets_to_try.append(settings.portline_to_fortline_secret_previous)
+    for index, secret in enumerate(secrets_to_try):
+        try:
+            verify_hmac_signature(raw_body=raw_body, signature_header=x_signature, secret=secret,
+                                  method=request.method, target=target, require_v2=settings.hmac_require_v2)
+            break
+        except AppError as exc:
+            if exc.code != "invalid_signature" or index == len(secrets_to_try) - 1:
+                raise
 
     # 3. JSON body parsing
     try:
@@ -177,6 +192,9 @@ async def receive_portline_event(
             message="Request body must be valid JSON",
             status=400,
         ) from exc
+
+    if not isinstance(payload, dict):
+        raise AppError(code="invalid_payload", message="Payload must be a JSON object", status=400)
 
     # 4. Idempotency Key matching check
     validate_idempotency_key(idempotency_key, payload.get("event_id", ""))

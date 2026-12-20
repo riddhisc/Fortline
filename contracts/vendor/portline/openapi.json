@@ -146,6 +146,53 @@
         }
       }
     },
+    "/auth/options": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Auth Options",
+        "description": "Public: tells the sign-in page whether to offer the one-click demo sign-in.",
+        "operationId": "auth_options_auth_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object",
+                  "title": "Response Auth Options Auth Options Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/auth/demo-login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Demo Login",
+        "operationId": "demo_login_auth_demo_login_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/auth/refresh": {
       "post": {
         "tags": [
@@ -379,6 +426,53 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/options": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Auth Options",
+        "description": "Public: tells the sign-in page whether to offer the one-click demo sign-in.",
+        "operationId": "auth_options_api_auth_options_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": {
+                    "type": "boolean"
+                  },
+                  "type": "object",
+                  "title": "Response Auth Options Api Auth Options Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/auth/demo-login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Demo Login",
+        "operationId": "demo_login_api_auth_demo_login_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TokenPair"
                 }
               }
             }
@@ -3124,6 +3218,42 @@
               "default": 50,
               "title": "Limit"
             }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^updated_asc$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "updated_asc enables keyset pagination",
+              "title": "Sort"
+            },
+            "description": "updated_asc enables keyset pagination"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
           }
         ],
         "responses": {
@@ -3711,6 +3841,42 @@
               "minimum": 1,
               "default": 50,
               "title": "Limit"
+            }
+          },
+          {
+            "name": "sort",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^updated_asc$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "updated_asc enables keyset pagination",
+              "title": "Sort"
+            },
+            "description": "updated_asc enables keyset pagination"
+          },
+          {
+            "name": "cursor",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "maxLength": 512
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
             }
           }
         ],
@@ -5212,6 +5378,18 @@
       },
       "DriverOut": {
         "properties": {
+          "user_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "uuid"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "User Id"
+          },
           "name": {
             "type": "string",
             "title": "Name",
@@ -6028,6 +6206,26 @@
             "title": "Hs",
             "default": ""
           },
+          "containerNo": {
+            "type": "string",
+            "title": "Containerno",
+            "default": ""
+          },
+          "gstin": {
+            "type": "string",
+            "title": "Gstin",
+            "default": ""
+          },
+          "ewayBillNo": {
+            "type": "string",
+            "title": "Ewaybillno",
+            "default": ""
+          },
+          "ewayGeneratedAt": {
+            "type": "string",
+            "title": "Ewaygeneratedat",
+            "default": ""
+          },
           "weight": {
             "type": "string",
             "title": "Weight",
@@ -6202,6 +6400,26 @@
           "hs": {
             "type": "string",
             "title": "Hs",
+            "default": ""
+          },
+          "containerNo": {
+            "type": "string",
+            "title": "Containerno",
+            "default": ""
+          },
+          "gstin": {
+            "type": "string",
+            "title": "Gstin",
+            "default": ""
+          },
+          "ewayBillNo": {
+            "type": "string",
+            "title": "Ewaybillno",
+            "default": ""
+          },
+          "ewayGeneratedAt": {
+            "type": "string",
+            "title": "Ewaygeneratedat",
             "default": ""
           },
           "weight": {
@@ -6392,6 +6610,50 @@
               }
             ],
             "title": "Hs"
+          },
+          "containerNo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Containerno"
+          },
+          "gstin": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gstin"
+          },
+          "ewayBillNo": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ewaybillno"
+          },
+          "ewayGeneratedAt": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ewaygeneratedat"
           },
           "weight": {
             "anyOf": [
@@ -6712,6 +6974,11 @@
             "title": "Make",
             "default": ""
           },
+          "vehicleRegistration": {
+            "type": "string",
+            "title": "Vehicleregistration",
+            "default": ""
+          },
           "status": {
             "type": "string",
             "title": "Status",
@@ -6784,6 +7051,11 @@
           "make": {
             "type": "string",
             "title": "Make",
+            "default": ""
+          },
+          "vehicleRegistration": {
+            "type": "string",
+            "title": "Vehicleregistration",
             "default": ""
           },
           "status": {
@@ -6878,6 +7150,17 @@
               }
             ],
             "title": "Job"
+          },
+          "vehicleRegistration": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Vehicleregistration"
           }
         },
         "type": "object",

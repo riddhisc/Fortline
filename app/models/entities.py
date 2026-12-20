@@ -64,7 +64,7 @@ class Shipment(Base, TimestampMixin):
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     reference_no: Mapped[str] = mapped_column(String(40), unique=True, index=True)
-    supplier_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("suppliers.id"))
+    supplier_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("suppliers.id"), index=True)
     carrier: Mapped[str] = mapped_column(String(120), index=True)
     origin_port: Mapped[str] = mapped_column(String(80), default="")
     destination_port: Mapped[str] = mapped_column(String(80), index=True)
@@ -89,7 +89,7 @@ class Shipment(Base, TimestampMixin):
     declared_net_weight_kg: Mapped[float | None] = mapped_column(Numeric(12, 3), nullable=True)
     declared_package_count: Mapped[int | None] = mapped_column(Integer, nullable=True)
     eta: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    assigned_to: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    assigned_to: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     source: Mapped[str] = mapped_column(String(24), default="manual")
     extra: Mapped[dict] = mapped_column(JSON, default=dict)
 
@@ -169,7 +169,7 @@ class ImportBatch(Base, TimestampMixin):
     __tablename__ = "import_batches"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    user_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     filename: Mapped[str] = mapped_column(String(255))
     mapping: Mapped[dict] = mapped_column(JSON, default=dict)
     rows_total: Mapped[int] = mapped_column(Integer, default=0)
@@ -186,7 +186,7 @@ class RuleConfig(Base, TimestampMixin):
     enabled: Mapped[bool] = mapped_column(Boolean, default=True)
     severity: Mapped[str] = mapped_column(String(16), default="medium")
     params: Mapped[dict] = mapped_column(JSON, default=dict)
-    updated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    updated_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
 
 
 class Invoice(Base, TimestampMixin):
@@ -198,7 +198,7 @@ class Invoice(Base, TimestampMixin):
     invoice_date: Mapped[date | None] = mapped_column(Date, nullable=True)
     currency: Mapped[str] = mapped_column(String(8), default="INR")
     total_amount: Mapped[float] = mapped_column(Numeric(14, 2), default=0)
-    source_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("source_files.id"), nullable=True)
+    source_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("source_files.id"), nullable=True, index=True)
     raw_payload: Mapped[dict | None] = mapped_column(JSON, nullable=True)
     content_sha256: Mapped[str] = mapped_column(String(64), default="")
 
@@ -228,7 +228,7 @@ class PackingList(Base, TimestampMixin):
     total_packages: Mapped[int] = mapped_column(Integer, default=0)
     gross_weight_kg: Mapped[float | None] = mapped_column(Numeric(14, 3), nullable=True)
     net_weight_kg: Mapped[float | None] = mapped_column(Numeric(14, 3), nullable=True)
-    source_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("source_files.id"), nullable=True)
+    source_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("source_files.id"), nullable=True, index=True)
 
     shipment: Mapped[Shipment] = relationship(back_populates="packing_lists")
     lines: Mapped[list["PackingListLine"]] = relationship(back_populates="packing_list")
@@ -254,7 +254,7 @@ class TrackingEvent(Base, TimestampMixin):
     event_type: Mapped[str] = mapped_column(String(40))
     location: Mapped[str] = mapped_column(String(120), default="")
     event_time: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    source_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("source_files.id"), nullable=True)
+    source_file_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("source_files.id"), nullable=True, index=True)
     source: Mapped[str] = mapped_column(String(40), default="upload")
 
     shipment: Mapped[Shipment] = relationship(back_populates="tracking_events")
@@ -316,14 +316,14 @@ class ShipmentException(Base):
     detected_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow)
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, onupdate=utcnow)
-    document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), nullable=True)
+    document_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("documents.id", ondelete="SET NULL"), nullable=True, index=True)
     scope: Mapped[str] = mapped_column(String(24), default="shipment")
     title: Mapped[str] = mapped_column(String(240), default="")
     summary: Mapped[str] = mapped_column(Text, default="")
     fingerprint: Mapped[str] = mapped_column(String(128), default="", index=True)
-    assigned_to: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    assigned_to: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     resolved_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
-    resolved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    resolved_by: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     resolution_note: Mapped[str | None] = mapped_column(Text, nullable=True)
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
 
@@ -338,7 +338,7 @@ class ExceptionEvent(Base, TimestampMixin):
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
     exception_id: Mapped[uuid.UUID] = mapped_column(ForeignKey("exceptions.id", ondelete="CASCADE"), index=True)
     event_type: Mapped[str] = mapped_column(String(32))
-    actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     body: Mapped[str] = mapped_column(Text, default="")
     payload: Mapped[dict] = mapped_column(JsonType, default=dict)
 
@@ -359,8 +359,8 @@ class ProposedAction(Base, TimestampMixin):
     __tablename__ = "proposed_actions"
 
     id: Mapped[uuid.UUID] = mapped_column(primary_key=True, default=uuid.uuid4)
-    exception_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("exceptions.id"), nullable=True)
-    investigation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("investigations.id"), nullable=True)
+    exception_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("exceptions.id"), nullable=True, index=True)
+    investigation_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("investigations.id"), nullable=True, index=True)
     action_type: Mapped[str] = mapped_column(String(40))
     draft_subject: Mapped[str] = mapped_column(String(300), default="")
     draft_body: Mapped[str] = mapped_column(Text, default="")
@@ -384,7 +384,7 @@ class AuditLog(Base):
     entity_id: Mapped[str] = mapped_column(String(64), default="")
     payload: Mapped[dict] = mapped_column(JSON, default=dict)
     timestamp: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=utcnow, index=True)
-    actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True)
+    actor_id: Mapped[uuid.UUID | None] = mapped_column(ForeignKey("users.id"), nullable=True, index=True)
     action: Mapped[str | None] = mapped_column(String(120), nullable=True)
     entity_type_canonical: Mapped[str | None] = mapped_column(String(80), nullable=True)
     before: Mapped[dict | None] = mapped_column(JSON, nullable=True)
@@ -509,6 +509,7 @@ class Document(Base, TimestampMixin):
     status: Mapped[str] = mapped_column(String(24), default="uploaded", index=True)
     status_message: Mapped[str] = mapped_column(Text, default="")
     version: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
+    deleted_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     shipment: Mapped[Shipment | None] = relationship()
     pages: Mapped[list["DocumentPage"]] = relationship(back_populates="document", cascade="all, delete-orphan", order_by="DocumentPage.page_no")

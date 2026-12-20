@@ -44,6 +44,13 @@ def verify_claims(claims: list[dict], steps: list[dict]) -> tuple[list[dict], li
     log: list[dict] = []
     for claim in claims:
         if claim["label"] == "hypothesis":
+            everything: set[str] = set()
+            for row in index.values():
+                _numbers_in(row, everything)
+            invented = [n for n in (_norm(m) for m in NUMBER_RE.findall(claim["text"])) if n not in everything]
+            if invented:
+                log.append({"text": claim["text"], "action": "dropped", "reason": f"numbers not in evidence: {invented}"})
+                continue
             kept.append({**claim, "verified": True})
             continue
         refs = claim.get("evidence_refs") or []

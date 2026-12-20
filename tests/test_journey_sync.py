@@ -30,7 +30,7 @@ def db_session(tmp_path, monkeypatch):
 class FakeClient:
     def get_job(self, ref):
         if ref != "JOB-2026-000047":
-            raise AppError("portline_request_failed", "404", 502)
+            raise AppError("portline_request_failed", "404", 502, details={"upstream_status": 404})
         return {
             "job_ref": ref, "customer_name": "Acme", "type": "Export", "origin": "Nashik",
             "destination": "JNPT", "port": "JNPT", "container_no": "ABCD1234567", "cargo": "Grapes",

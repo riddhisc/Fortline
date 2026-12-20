@@ -1,0 +1,26 @@
+ps: api=Up 14 seconds (healthy) db=Up 20 seconds (healthy) frontend=Up 14 seconds worker=Up 3 seconds
+ready: {"status":"ready","database":"ok","document_worker":{"status":"running","message":"","updated_at":"2026-12-18T21:03:11.651063+00:00"},"storage":{"backend":"local","status":"ok"}}
+health: {"features":{"malware_scanning":"none","llm":"fake"},"status":"ok","document_worker":{"status":"running","message":"","updated_at":"2026-12-18T21:03:11.651063+00:00"},"storage":{"backend":"local","sta
+frontend index: 200  nginx->api /ready: 200
+login: ok
+document uploaded to api container, parsed by SEPARATE worker container: parsed
+download bytes: 827 (source 827)
+journey via compose api -> Portline: {"job_ref":"JOB-2026-000014","status":"created","legs":[{"seq":1,"mode":"road","from_node":"Nashik",
+journey for a job Portline does not have: {"error":{"code":"job_not_found","message":"Job JOB-2026-999999 does not exist in Portline.","details":{}}}
+portline jobs endpoint: 200
+portline jobs synced into compose db by poller: 13
+after restarting api+worker containers, ready: {"status":"ready","database":"ok","document_worker":{"status":"running","message":"","updated_at":"2026-12-18T21:03:56.3
+download after container restart: 827 bytes
+db killed -> /ready HTTP: 503
+db restarted -> /ready HTTP: 200 (no api restart)
+data persisted in volume, document still listed: 1
+new upload after db outage parsed by worker: parsed
+api/worker error-level log lines: api=14 worker=59
+--- distinct error lines (api): 
+      2 sqlalchemy.exc.OperationalError: (psycopg.OperationalError) failed to resolve host 'db': [Errno -2] Name or service not known
+      2 psycopg.OperationalError: failed to resolve host 'db': [Errno -2] Name or service not known
+--- distinct error lines (worker): 
+      8 sqlalchemy.exc.OperationalError: (psycopg.OperationalError) failed to resolve host 'db': [Errno -2] Name or service not known
+      8 psycopg.OperationalError: failed to resolve host 'db': [Errno -2] Name or service not known
+      3 sqlalchemy.exc.InvalidatePoolError: ()
+DONE

@@ -1,0 +1,18 @@
+# Local verification overrides only (not shipped): host networking for image builds, entrypoint for the stand-in db image.
+services:
+  db:
+    entrypoint: ["/entrypoint.sh"]
+    ports: !override
+      - "5433:5432"
+  api:
+    build: {context: ., network: host}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+    environment:
+      DEMO_MODE: "false"
+      BOOTSTRAP_ADMIN_PASSWORD: "Docker-admin-pass-123"
+      BOOTSTRAP_VIEWER_PASSWORD: "Docker-viewer-pass-123"
+  worker:
+    build: {context: ., network: host}
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  frontend:
+    build: {context: ./frontend, network: host}

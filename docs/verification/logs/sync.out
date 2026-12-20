@@ -1,0 +1,24 @@
+PASS portline migrations on fresh PostgreSQL 
+PASS portline seed 
+PASS portline healthy 
+PASS fortline ready in APP_ENV=production 
+   health: {'features': {'malware_scanning': 'clamav', 'llm': 'fake'}, 'status': 'ok', 'document_worker': {'status': 'running', 'message': '', 'updated_at': '2026-12-18T09:05:46.813195+00:00'}, 'storage': {'backend': 's3', 'status': 'ok'}}
+PASS truck assignment accepted 
+PASS portline accepts truck.departed_pickup 
+PASS portline accepts road_leg.delayed 
+PASS portline accepts container.gated_in_port 
+PASS portline accepts truck.arrived_consignee 
+PASS portline accepts delivery.completed 
+PASS portline accepts pod.uploaded 
+PASS all lifecycle milestones reach fortline [('container.gated_in_port', 'processed', 1), ('delivery.completed', 'processed', 1), ('job.created', 'processed', 1), ('pod.uploaded', 'processed', 1), ('road_leg.delayed', 'processed', 1), ('truck.arrived_consignee', 'processed', 1), ('truck.assigned', 'processed', 1), ('truck.departed_pickup', 'processed', 1)]
+PASS each milestone recorded exactly once despite webhook + poll [('container.gated_in_port', 'duplicate', 1), ('container.gated_in_port', 'processed', 1), ('delivery.completed', 'duplicate', 1), ('delivery.completed', 'processed', 1), ('job.created', 'processed', 1), ('pod.uploaded', 'duplicate', 1), ('pod.uploaded', 'processed', 1), ('road_leg.delayed', 'duplicate', 1), ('road_leg.delayed', 'processed', 1), ('truck.arrived_consignee', 'duplicate', 1), ('truck.arrived_consignee', 'processed', 1), ('truck.assigned', 'processed', 1), ('truck.departed_pickup', 'duplicate', 1), ('truck.departed_pickup', 'processed', 1)]
+PASS road leg completed and truck recorded ('completed', {'truck_reg_no': 'CityBox 12', 'driver_name': None, 'eta_port': None, 'eta_consignee': None, 'status': 'delivered', 'last_event_type': 'pod.uploaded', 'last_event_time': '2026-12-18T09:05:48.592869+00:00'})
+PASS viewer cannot read unassigned job 
+PASS customs clearance saved {"id":"c86981c5-8f3d-4a3e-848d-9a957f2b63a3","shipment_ref":"SHP-E2E-1","status":"customs_cleared","mode":"sea","shipper_name":"","consignee_name":"","origin_port":"","destination_port":"JNPT","carrie
+PASS customs clearance delivered to portline (HMAC v2) [('shipment.customs_cleared', 'delivered', 1, None)]
+PASS portline stored the clearance (boe_no BOE-E2E-1) in: inbound_events 
+PASS bad signature rejected 
+PASS stale timestamp rejected 
+PASS v1-only signature rejected when HMAC_REQUIRE_V2 
+PASS valid event accepted, replay is a no-op (200, '{"status":"already_processed","event_id":"a33875ba-82d2-4a29-a74b-fee96a8b4b5f","job_ref":"JOB-2026-000014","message":"E')
+PASS events created during a fortline outage are recovered once each [('delivery.completed', 'processed', 1), ('job.created', 'processed', 1), ('truck.assigned', 'processed', 1), ('truck.departed_pickup', 'processed', 1)]

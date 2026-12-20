@@ -1,0 +1,18 @@
+PASS previous code builds the 009 schema 
+PASS upgrade to 010 
+PASS none of the 14 indexes exist before 011 []
+PASS loaded 50,000 shipments (100 assigned to one user) 50000
+PASS upgrade 010 -> 011 
+PASS all 14 indexes exist 14
+PASS no shipment rows lost or changed [(50000, 100)]
+   plan before: Seq Scan on shipments  (cost=0.00..1445.00 rows=107 width=1259)
+   plan after:  Index Scan using ix_shipments_assigned_to on shipments  (cost=0.29..10.92 rows=93 width=1259)
+PASS viewer query uses the new index 
+PASS downgrade 011 -> 010 drops the indexes 
+PASS data preserved after downgrade 
+PASS re-upgrade to head 
+PASS fresh database: upgrade, no ORM drift, downgrade to 005, re-upgrade migrations OK: upgrade, no drift, downgrade to 005_portline_integration and re-upgrade
+
+PASS fresh database has all 14 indexes 
+
+13/13 checks passed

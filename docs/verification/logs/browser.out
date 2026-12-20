@@ -1,0 +1,73 @@
+PASS login rejects a wrong password still on sign-in: error shown
+PASS admin login via the UI 
+PASS no token in localStorage/sessionStorage; refresh cookie is HttpOnly + not script-readable cookie maritera_refresh httpOnly=true secure=true sameSite=Lax path=/api/v1/auth
+PASS session survives a page reload (cookie refresh) 
+PASS page / renders 
+PASS page /exceptions renders 
+PASS page /documents renders 
+PASS page /ask renders 
+PASS page /journey renders 
+PASS page /integrations renders 
+PASS page /settings renders 
+PASS page /approvals renders 
+PASS shipment creation (admin) + MISSING_DOCUMENT exception via scan SHP_MISSING_FIELDS/open,SHP_NO_UPDATE/open
+PASS exception visible in UI, evidence shown, resolved via UI clicked "Resolve" -> resolved,open
+PASS document upload via UI, parsed, appears in list 
+PASS document is parsed by the worker parsed
+PASS document download returns the same bytes 827 bytes
+PASS document delete hides it, restore brings it back, purge removes it 
+ASK PAGE TEXT: WORKSPACE | Overview | Ask MARITERA | Exception desk | Approvals | Documents | Implementation | Integrations | Journey | Settings | Intake | System online | Your workspace is watching shipments, documents, and carrier signals. | Integration health | IMPORT · EXPORT · CONTROL | Operations workspace | DEMO DATA | Dark | Sign out | MA | Ask MARITERA | Answers come from your shipment data. Anything uncertain is clearly labelled. | Load demo data | Voice mode | Speak your question. Browser speech recognition may send audio to its speech service. | Speak replies | Push to talk | STATE: IDLE | Question or voice transcript | Ask | Why were shipments through Mundra delayed this week? | Which suppliers cause the most document mismatches? | What needs attention today? | Is shipment SHP-1001 consistent with its documents? | HOW MARITERA FOUND THIS | delays_by_port | 1 rows · 11 ms | delays_by_carrie
+PASS AI investigation: answer + evidence/citations rendered stored; keys=id,question,status,answer_summary,created_at; ui shows answer text; evidence words in UI: false
+PASS Portline milestones visible on the Journey page shown: completed,road,Nashik,JNPT
+PASS viewer can sign in and sees no unassigned shipment data exceptions/shipments/investigations empty; direct fetch 404
+PASS viewer is blocked from admin/analyst actions 403,403,403,403
+PASS viewer UI does not crash on any page 
+PASS logout via UI returns to sign-in 
+PASS after logout the old refresh cookie is revoked (replay rejected) cookie cleared in browser: true
+PASS replaying a revoked refresh token is rejected by the API revoked token -> 401
+PASS UI recovers after the API is briefly unreachable offline view: WORKSPACE Overview Ask MARITERA Exception desk Approvals Doc
+
+--- console errors (92)
+  [admin] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+  [admin] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  [admin] Failed to load resource: the server responded with a status of 409 (Conflict)
+  [admin] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [viewer] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+  [viewer] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  [viewer] Failed to load resource: the server responded with a status of 404 (Not Found)
+  [viewer] Failed to load resource: the server responded with a status of 403 (Forbidden)
+  [replay] Failed to load resource: net::ERR_NAME_NOT_RESOLVED
+  [replay] Failed to load resource: the server responded with a status of 401 (Unauthorized)
+  [replay] Failed to load resource: the server responded with a status of 422 (Unprocessable Entity)
+  [admin] Failed to load resource: net::ERR_CONNECTION_REFUSED
+--- failed/4xx/5xx requests (92)
+  [admin] FAILED GET https://fonts.googleapis.com/css2?family=Inter:wght@420;500;600;700&display=swap net::ERR_NAME_NOT_RESOLVED
+  [admin] 401 POST /api/v1/auth/refresh
+  [admin] 401 POST /api/v1/auth/login
+  [admin] 401 GET /api/v1/actions
+  [admin] 401 GET /api/v1/auth/me
+  [admin] 401 GET /api/v1/dashboard/summary
+  [admin] 409 POST /api/v1/shipments
+  [admin] 404 GET /api/v1/documents/1682b746-7439-4252-b0ac-d9a556456fe4/file
+  [admin] 404 DELETE /api/v1/documents/1682b746-7439-4252-b0ac-d9a556456fe4?purge=true
+  [viewer] FAILED GET https://fonts.googleapis.com/css2?family=Inter:wght@420;500;600;700&display=swap net::ERR_NAME_NOT_RESOLVED
+  [viewer] 401 POST /api/v1/auth/refresh
+  [viewer] 401 POST /api/v1/auth/login
+  [viewer] 401 GET /api/v1/auth/me
+  [viewer] 401 GET /api/v1/actions
+  [viewer] 401 GET /api/v1/dashboard/summary
+  [viewer] 404 GET /api/v1/shipments/4b0a2a14-08ed-4a3c-ba7a-8dfec68fdf15
+  [viewer] 403 POST /api/v1/shipments
+  [viewer] 403 GET /api/v1/users
+  [viewer] 403 GET /api/v1/audit
+  [viewer] 403 POST /api/v1/exceptions/scan
+  [replay] FAILED GET https://fonts.googleapis.com/css2?family=Inter:wght@420;500;600;700&display=swap net::ERR_NAME_NOT_RESOLVED
+  [replay] 401 POST /api/v1/auth/refresh
+  [replay] 401 POST /api/v1/auth/login
+  [replay] 401 GET /api/v1/auth/me
+  [replay] 401 GET /api/v1/dashboard/summary
+  [replay] 401 GET /api/v1/actions
+  [replay] 422 POST /api/v1/auth/refresh
+  [admin] FAILED POST /api/v1/auth/refresh net::ERR_CONNECTION_REFUSED
+
+27/27 browser steps passed

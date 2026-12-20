@@ -9,6 +9,7 @@ Error contract (relied on by the API and workers):
 from __future__ import annotations
 
 import threading
+from datetime import datetime
 from pathlib import Path
 
 from app.core.config import get_settings
@@ -105,6 +106,13 @@ class S3Storage:
         except Exception as exc:
             if _error_code(exc) in _NOT_FOUND_CODES:
                 return False
+            raise StorageUnavailable() from exc
+
+    def list_objects(self) -> list[tuple[str, datetime]]:
+        try:
+            pages = self.client.get_paginator("list_objects_v2").paginate(Bucket=self.bucket)
+            return [(obj["Key"], obj["LastModified"]) for page in pages for obj in page.get("Contents", [])]
+        except Exception as exc:
             raise StorageUnavailable() from exc
 
     def path(self, key: str) -> Path:

@@ -14,6 +14,7 @@ class Settings(BaseSettings):
     llm_provider: str = "fake"
     llm_api_key: str = ""
     llm_model: str = ""
+    llm_timeout_seconds: float = 20.0
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     sync_backoff_seconds: float = 0.4
     sync_timeout_seconds: float = 1.0
@@ -21,6 +22,11 @@ class Settings(BaseSettings):
     app_name: str = "MARITERA"
     jwt_secret_key: str = "change-me-in-development-secret-key-32"
     jwt_algorithm: str = "HS256"
+    # Rotation: tokens signed with the previous key stay valid until they expire. Remove afterwards.
+    jwt_secret_key_previous: str = ""
+    portline_to_fortline_secret_previous: str = ""
+    hmac_require_v2: bool = False
+    min_password_length: int = 10
     access_token_minutes: int = 30
     refresh_token_days: int = 7
     # Refresh-token hardening (see docs/AUTH_HARDENING.md). The cookie is set in addition to the
@@ -40,8 +46,16 @@ class Settings(BaseSettings):
     demo_login_email: str = "demo@fortline.local"
     demo_login_role: str = "analyst"  # "analyst" (can try everything non-admin) or "viewer" (read-only)
     max_upload_mb: int = 10
+    # Malware scanning of uploads: "none" or "clamav" (a reachable clamd). Fails closed when enabled.
+    malware_scanner: str = "none"
+    clamav_host: str = "localhost"
+    clamav_port: int = 3310
+    clamav_timeout_seconds: float = 15.0
     # Rate limiting (see docs/RATE_LIMITING.md). None means: on in production, off elsewhere.
     rate_limit_enabled: bool | None = None
+    # Optional shared counters (redis:// or rediss://). Needed to rate limit correctly with more than one API instance.
+    rate_limit_redis_url: str = ""
+    rate_limit_redis_timeout_seconds: float = 0.25
     # Header that carries the real visitor IP. Render's edge (Cloudflare) sets CF-Connecting-IP and a visitor cannot
     # override it. X-Forwarded-For is deliberately not used: Render appends to whatever the visitor sent.
     client_ip_header: str = "cf-connecting-ip"
@@ -110,6 +124,12 @@ class Settings(BaseSettings):
                 unsafe_flags.append("DOCUMENT_STORAGE_BACKEND(!=s3)")
             if not self.document_storage_bucket or not self.document_storage_access_key or not self.document_storage_secret_key:
                 unsafe_flags.append("DOCUMENT_STORAGE_S3_CREDENTIALS")
+            if "*" in self.cors_origin_list:
+                raise ValueError("CORS_ORIGINS must list exact origins in production, not '*'")
+            if self.llm_provider.lower() not in {"fake", "groq"}:
+                raise ValueError("LLM_PROVIDER must be 'groq' or 'fake'")
+            if self.llm_provider.lower() == "groq" and not self.llm_api_key:
+                raise ValueError("LLM_API_KEY is required when LLM_PROVIDER=groq")
             if unsafe_flags:
                 raise ValueError(
                     "Production cannot start with demo, simulator, SQLite, or ephemeral storage settings: "
@@ -122,7 +142,6 @@ class Settings(BaseSettings):
     poll_repair_interval_seconds: float = 60.0
     portline_timeout_seconds: float = 5.0
     portline_max_retries: int = 3
-    outbox_retry_window_seconds: int = 120
     outbox_max_attempts: int = 5
 
     @property

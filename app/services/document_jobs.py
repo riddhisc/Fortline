@@ -6,7 +6,7 @@ import uuid
 from datetime import UTC, datetime, timedelta
 
 from PIL import Image, ImageEnhance, ImageOps
-from sqlalchemy import delete, select, update
+from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
 from app.core.config import get_settings
@@ -125,13 +125,29 @@ def enqueue_document(session: Session, document: Document) -> Job:
 
 
 def recover_expired_jobs(session: Session) -> int:
-    cutoff = datetime.now(UTC) - timedelta(seconds=get_settings().worker_lock_seconds)
-    result = session.execute(
-        update(Job)
-        .where(Job.status == "running", Job.locked_at < cutoff)
-        .values(status="queued", locked_by=None, locked_at=None, run_after=datetime.now(UTC), last_error="Recovered expired worker lock")
-    )
-    return result.rowcount or 0
+    """Re-queue jobs whose worker vanished. A job that keeps killing its worker is dead-lettered."""
+    now = datetime.now(UTC)
+    cutoff = now - timedelta(seconds=get_settings().worker_lock_seconds)
+    expired = session.scalars(
+        select(Job).where(Job.status == "running", Job.locked_at < cutoff).with_for_update(skip_locked=True)
+    ).all()
+    for job in expired:
+        job.locked_by = None
+        job.locked_at = None
+        document = session.get(Document, job.document_id)
+        if job.attempts >= job.max_attempts:
+            job.status = "dead"
+            job.finished_at = now
+            job.last_error = "Worker lock expired on the final attempt"
+            if document:
+                document.status = "failed"
+                document.status_message = "Processing dead-lettered after maximum attempts."
+        else:
+            job.status = "queued"
+            job.run_after = now
+            job.last_error = "Recovered expired worker lock"
+    session.flush()
+    return len(expired)
 
 
 def claim_next_job(session: Session, worker_id: str) -> uuid.UUID | None:
@@ -155,11 +171,26 @@ def claim_next_job(session: Session, worker_id: str) -> uuid.UUID | None:
     return job.id
 
 
+def _still_owns(session: Session, job_id: uuid.UUID, worker_id: str | None) -> bool:
+    """Lock the job row and confirm no other worker reclaimed it while we were processing."""
+    row = session.execute(
+        select(Job.status, Job.locked_by).where(Job.id == job_id).with_for_update()
+    ).first()
+    return row is not None and row.status == "running" and row.locked_by == worker_id
+
+
 def execute_job(session: Session, job_id: uuid.UUID) -> None:
     job = session.get(Job, job_id)
     if job is None or job.status != "running":
         return
+    owner = job.locked_by
     document = session.get(Document, job.document_id)
+    if document.deleted_at is not None:
+        job.status = "succeeded"
+        job.last_error = "Skipped: document was deleted"
+        job.locked_by = job.locked_at = None
+        session.commit()
+        return
     started = time.perf_counter()
     try:
         document.status = "processing"
@@ -169,6 +200,9 @@ def execute_job(session: Session, job_id: uuid.UUID) -> None:
                 session.add(Job(document_id=document.id, stage="ocr", status="queued", payload={"document_id": str(document.id)}))
         elif job.stage == "ocr":
             ocr_document(session, document)
+        if not _still_owns(session, job_id, owner):
+            session.rollback()
+            return
         job.status = "succeeded"
         job.last_error = ""
         job.finished_at = datetime.now(UTC)
@@ -180,7 +214,8 @@ def execute_job(session: Session, job_id: uuid.UUID) -> None:
         session.rollback()
         job = session.get(Job, job_id)
         document = session.get(Document, job.document_id) if job else None
-        if job is None:
+        if job is None or not _still_owns(session, job_id, owner):
+            session.rollback()
             return
         job.last_error = str(exc)[:2000]
         job.locked_by = None

@@ -9,6 +9,12 @@ services:
       - "5432:5432"
     volumes:
       - nexus_pg:/var/lib/postgresql/data
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -p 5432 -U nexus -d nexus"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
   api:
     build: .
     environment:
@@ -32,14 +38,22 @@ services:
       POLL_REPAIR_INTERVAL_SECONDS: ${POLL_REPAIR_INTERVAL_SECONDS:-60.0}
       PORTLINE_TIMEOUT_SECONDS: ${PORTLINE_TIMEOUT_SECONDS:-5.0}
       PORTLINE_MAX_RETRIES: ${PORTLINE_MAX_RETRIES:-3}
-      OUTBOX_RETRY_WINDOW_SECONDS: ${OUTBOX_RETRY_WINDOW_SECONDS:-120}
       OUTBOX_MAX_ATTEMPTS: ${OUTBOX_MAX_ATTEMPTS:-5}
     volumes:
       - nexus_documents:/data/documents
     ports:
       - "8000:8000"
+    restart: unless-stopped
+    healthcheck:
+      # /ready is only 200 once migrations have run and the database answers
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/ready', timeout=3)"]
+      interval: 5s
+      timeout: 5s
+      retries: 40
+      start_period: 15s
     depends_on:
-      - db
+      db:
+        condition: service_healthy
   frontend:
     build: ./frontend
     ports:
@@ -62,8 +76,17 @@ services:
       FORTLINE_TO_PORTLINE_SECRET: ${FORTLINE_TO_PORTLINE_SECRET:-}
     volumes:
       - nexus_documents:/data/documents
+    restart: unless-stopped
     depends_on:
-      - api
+      api:
+        condition: service_healthy
+
+  # Optional malware scanner: `docker compose --profile scan up`, then set MALWARE_SCANNER=clamav and CLAMAV_HOST=clamav on api.
+  clamav:
+    image: clamav/clamav:1.4
+    profiles: ["scan"]
+    expose:
+      - "3310"
 
 volumes:
   nexus_pg:

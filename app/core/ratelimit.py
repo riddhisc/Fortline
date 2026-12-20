@@ -1,8 +1,11 @@
 """Request rate limiting for Fortline's API.
 
-Two layers, both off in local development and on in production (override with RATE_LIMIT_ENABLED):
+Layers, all off in local development and on in production (override with RATE_LIMIT_ENABLED):
 
 1. A built-in in-memory limiter. Always available, so a login flood is throttled even when nothing else is up.
+   Its counters live in one process: with several API instances each has its own.
+1b. Optional Redis (RATE_LIMIT_REDIS_URL). Counters are then shared by every API instance. It never takes Fortline
+   down: a short timeout and a circuit breaker, and any Redis failure falls back to layer 1 for that request.
 2. An optional shared check against the Gatekeeper service (GATEKEEPER_URL and GATEKEEPER_API_KEY). It adds
    cross-instance counts, a penalty ladder and a dashboard. Gatekeeper must never be able to take Fortline
    down, so the call has a short timeout and a circuit breaker, and any failure simply falls back to layer 1.
@@ -14,6 +17,7 @@ import logging
 import math
 import threading
 import time
+import uuid
 from collections import OrderedDict, deque
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -106,6 +110,55 @@ class LocalLimiter:
         return True, 0
 
 
+# One atomic sliding window per key on the Redis server's own clock, so instances with different clocks agree.
+_REDIS_SCRIPT = """
+local t = redis.call('TIME')
+local now = tonumber(t[1]) + tonumber(t[2]) / 1000000
+local window, limit = tonumber(ARGV[1]), tonumber(ARGV[2])
+redis.call('ZREMRANGEBYSCORE', KEYS[1], '-inf', now - window)
+if redis.call('ZCARD', KEYS[1]) >= limit then
+  local oldest = redis.call('ZRANGE', KEYS[1], 0, 0, 'WITHSCORES')
+  return {0, math.max(1, math.ceil(tonumber(oldest[2]) + window - now))}
+end
+if ARGV[3] == '1' then
+  redis.call('ZADD', KEYS[1], now, ARGV[4])
+  redis.call('EXPIRE', KEYS[1], math.ceil(window) + 1)
+end
+return {1, 0}
+"""
+
+
+class RedisLimiter:
+    """Same interface as LocalLimiter, backed by Redis so the counts are shared between API instances."""
+
+    def __init__(self, url: str, timeout: float, prefix: str = "fortline:rl:"):
+        import redis  # imported here so the dependency is only needed when Redis is configured
+
+        self._client = redis.Redis.from_url(url, socket_timeout=timeout, socket_connect_timeout=timeout,
+                                            health_check_interval=0)
+        self._script = self._client.register_script(_REDIS_SCRIPT)
+        self._prefix = prefix
+
+    def _run(self, key: str, limit: int, window: int, record: bool) -> tuple[bool, int]:
+        allowed, retry = self._script(keys=[self._prefix + key], args=[window, limit, "1" if record else "0", uuid.uuid4().hex])
+        return bool(allowed), int(retry)
+
+    def hit(self, key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
+        return self._run(key, limit, window_seconds, True)
+
+    def peek(self, key: str, limit: int, window_seconds: int) -> tuple[bool, int]:
+        return self._run(key, limit, window_seconds, False)
+
+    def clear(self, key: str) -> None:
+        self._client.delete(self._prefix + key)
+
+    def ping(self) -> bool:
+        return bool(self._client.ping())
+
+    def close(self) -> None:
+        self._client.close()
+
+
 class _Breaker:
     """After `threshold` failures in a row, skip Gatekeeper for `reset_seconds`, then try again."""
 
@@ -136,6 +189,8 @@ class _Breaker:
 
 _local = LocalLimiter()
 _breaker = _Breaker()
+_redis_breaker = _Breaker(threshold=3, reset_seconds=15.0)
+_redis_cache: tuple[tuple[str, float], RedisLimiter] | None = None
 _http_cache: tuple[tuple[str, str, float], httpx.Client] | None = None
 _warned_auth = False
 _warned_ip_header = False
@@ -143,14 +198,52 @@ _warned_ip_header = False
 
 def reset_state() -> None:
     """Forget all counters and close any HTTP client. Used by tests."""
-    global _local, _breaker, _http_cache, _warned_auth, _warned_ip_header
+    global _local, _breaker, _http_cache, _warned_auth, _warned_ip_header, _redis_cache, _redis_breaker
     _local = LocalLimiter()
     _breaker = _Breaker()
+    _redis_breaker = _Breaker(threshold=3, reset_seconds=15.0)
+    if _redis_cache is not None:
+        _redis_cache[1].close()
+    _redis_cache = None
     if _http_cache is not None:
         _http_cache[1].close()
     _http_cache = None
     _warned_auth = False
     _warned_ip_header = False
+
+
+def _redis() -> RedisLimiter | None:
+    """The shared limiter, or None when RATE_LIMIT_REDIS_URL is not set."""
+    global _redis_cache
+    s = get_settings()
+    if not s.rate_limit_redis_url:
+        return None
+    config = (s.rate_limit_redis_url, s.rate_limit_redis_timeout_seconds)
+    if _redis_cache is None or _redis_cache[0] != config:
+        if _redis_cache is not None:
+            _redis_cache[1].close()
+        _redis_cache = (config, RedisLimiter(*config))
+    return _redis_cache[1]
+
+
+def backend_name() -> str:
+    """What is counting requests right now: 'redis', 'local' or 'disabled'."""
+    if not get_settings().rate_limit_active:
+        return "disabled"
+    return "redis" if get_settings().rate_limit_redis_url else "local"
+
+
+def _count(key: str, limit: int, window: int, check_only: bool) -> tuple[bool, int]:
+    if get_settings().rate_limit_redis_url and _redis_breaker.allow():
+        try:
+            shared = _redis()  # building the client can fail too (missing package, bad URL)
+            result = (shared.peek if check_only else shared.hit)(key, limit, window)
+            _redis_breaker.success()
+            return result
+        except Exception as exc:  # any Redis problem must degrade to per-process limiting, never to an error
+            logger.warning("Redis rate limiter unavailable (%s); using per-process counters", type(exc).__name__)
+            _redis_breaker.failure()
+    return (_local.peek if check_only else _local.hit)(key, limit, window)
 
 
 def client_ip(request: Request) -> str:
@@ -241,8 +334,7 @@ def enforce(
     ip = client_ip(request)
     key = subject or user_id or ip
     local_key = f"{rule.name}:{key}"
-    check = _local.peek if check_only else _local.hit
-    allowed, retry = check(local_key, rule.limit, rule.window_seconds)
+    allowed, retry = _count(local_key, rule.limit, rule.window_seconds, check_only)
     if not allowed:
         raise _deny(retry)
     if rule.remote:
@@ -254,7 +346,13 @@ def enforce(
 
 def clear_local(rule_name: str, subject: str) -> None:
     """Clear a locally tracked subject after a successful credential check."""
-    _local.clear(f"{rule_name}:{subject}")
+    key = f"{rule_name}:{subject}"
+    _local.clear(key)
+    if get_settings().rate_limit_redis_url and _redis_breaker.allow():
+        try:
+            _redis().clear(key)
+        except Exception:  # best effort; the counter simply expires with its window
+            _redis_breaker.failure()
 
 
 def limit_ip(rule_name: str) -> Callable[[Request], None]:
