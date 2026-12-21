@@ -1,30 +1,11 @@
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useState } from "react";
 import { ApiError, authOptions, demoLogin, login } from "../api";
-import { getWakeState, subscribeWake } from "../wake";
 
 function Brand() {
   return (
     <div className="brand-lockup">
       <img className="maritera-logo" src="/brand/maritera-logo.svg" alt="MARITERA" />
     </div>
-  );
-}
-
-function WakeBanner() {
-  const wake = useSyncExternalStore(subscribeWake, getWakeState);
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    if (wake.status !== "waking") return;
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-    return () => clearInterval(timer);
-  }, [wake.status]);
-  if (wake.status !== "waking") return null;
-  const seconds = wake.startedAt ? Math.max(0, Math.round((now - wake.startedAt) / 1000)) : 0;
-  return (
-    <p className="mt-5 rounded-md bg-accent/10 px-3 py-2 text-sm" role="status">
-      Waking up the demo server ({seconds}s). The free host sleeps when idle and needs about a minute.
-      You can click Sign in or View demo now; it will continue automatically when the server is ready.
-    </p>
   );
 }
 
@@ -76,7 +57,7 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
           <p className="fortline-kicker">Import · export · control</p>
           <h2 className="fortline-display mt-5">Keep every shipment <em>in motion.</em></h2>
           <p className="mt-5 max-w-md text-base leading-7 text-fg/80">
-            One operating view for shipments, documents and the carrier signals that move cargo from port to customer.
+            One place to see your shipments, documents and the carrier updates that move cargo from port to customer.
           </p>
           <div className="route-board mt-8" aria-hidden="true">
             <div className="route-line route-line-a" /><div className="route-line route-line-b" /><div className="route-line route-line-c" />
@@ -111,7 +92,7 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
             {retrySeconds > 0 && <p className="mt-2 text-sm text-muted" role="status">Try again in {retrySeconds}s.</p>}
 
             <button type="submit" disabled={busy !== "" || retrySeconds > 0} className="mt-6 w-full rounded-lg bg-indigo-600 px-3 py-2.5 text-sm font-semibold text-white disabled:opacity-60">
-              {busy === "signin" ? "Signing in…" : "Sign in"}
+              {busy === "signin" ? "Signing in..." : "Sign in"}
             </button>
           </form>
 
@@ -121,12 +102,11 @@ export function LoginPage({ onSuccess }: { onSuccess: () => void }) {
                 <span className="h-px flex-1 bg-ink/10" />or<span className="h-px flex-1 bg-ink/10" />
               </div>
               <button type="button" disabled={busy !== "" || retrySeconds > 0} onClick={() => void run("demo", demoLogin)} className="mt-5 w-full rounded-lg border border-ink/20 bg-surface px-3 py-2.5 text-sm font-semibold disabled:opacity-60">
-                {busy === "demo" ? "Opening demo…" : "View demo"}
+                {busy === "demo" ? "Opening demo..." : "View demo"}
               </button>
               <p className="mt-2 text-center text-xs text-muted">No account needed. Explore the workspace with sample data.</p>
             </div>
           )}
-          <WakeBanner />
 
           <p className="mt-8 border-t border-ink/10 pt-5 text-xs leading-5 text-muted">
             Accounts are created by your workspace administrator. If you don&rsquo;t have one yet, or you forgot your password, ask them to set it up or reset it for you.

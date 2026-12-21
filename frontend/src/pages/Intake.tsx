@@ -65,7 +65,7 @@ export function IntakePage() {
         />
         <span className="mt-2 block">Drop a CSV or PDF here.</span>
       </label>
-      {busy && <p className="mt-3 text-sm text-muted">Uploading…</p>}
+      {busy && <p className="mt-3 text-sm text-muted">Uploading...</p>}
       {message && <p className="mt-3 rounded-md bg-ok/10 px-3 py-2 text-sm text-ok">{message}</p>}
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
       {(profiles.data || []).length === 0 && (

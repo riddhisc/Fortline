@@ -183,6 +183,31 @@ async def _wake_portline(stop_event: asyncio.Event) -> None:
 logger = logging.getLogger("maritera.main")
 
 
+def _ensure_demo_data() -> None:
+    """A public demo server must never open empty: load the sample shipments once and run the exception scan.
+
+    Runs only when DEMO_MODE and DEMO_LOGIN_ENABLED are both on (production refuses both). It is idempotent, and a
+    failure here is logged but never stops the server from starting.
+    """
+    try:
+        from sqlalchemy import func, select
+
+        from app.models.entities import ShipmentException
+        from app.services.scan import run_scan
+        from app.services.seed import seed_database
+
+        with get_session_factory()() as session:
+            result = seed_database(session)
+            # Scan whenever nothing has been scanned yet, even if the shipments were loaded on an earlier start.
+            if not session.scalar(select(func.count()).select_from(ShipmentException)):
+                run_scan(session, "demo-startup")
+            session.commit()
+            logging.getLogger("maritera.main").info(
+                "demo data ready: %s shipments (loaded now: %s)", result.get("shipments"), result.get("seeded"))
+    except Exception:
+        logging.getLogger("maritera.main").exception("could not prepare demo data")
+
+
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     redaction.install()  # again: uvicorn adds its handlers after import
@@ -192,6 +217,8 @@ async def lifespan(_app: FastAPI):
         logging.getLogger("maritera.main").warning(
             "Rate limiting is per process (no RATE_LIMIT_REDIS_URL or GATEKEEPER_URL). "
             "Run a single API instance, or configure Redis, before scaling out.")
+    if settings.demo_mode and settings.demo_login_enabled:
+        _ensure_demo_data()
     worker_tasks = []
     stop_event = asyncio.Event()
 

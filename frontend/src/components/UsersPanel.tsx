@@ -39,7 +39,7 @@ export function UsersPanel() {
             <span className="rounded-full bg-ink/10 px-2 py-0.5 text-xs">{u.role}{u.is_active ? "" : " · inactive"}</span>
           </li>
         ))}
-        {users.isLoading && <li className="py-1.5 text-xs text-muted">Loading…</li>}
+        {users.isLoading && <li className="py-1.5 text-xs text-muted">Loading...</li>}
         {users.isError && <li className="py-1.5 text-xs text-danger">{(users.error as Error).message}</li>}
       </ul>
       <form
@@ -53,7 +53,7 @@ export function UsersPanel() {
           {ROLES.map((r) => <option key={r} value={r}>{r}</option>)}
         </select>
         <button className="rounded-md bg-indigo-600 px-3 py-2 font-semibold text-white sm:col-span-2" type="submit" disabled={create.isPending}>
-          {create.isPending ? "Adding…" : "Add user"}
+          {create.isPending ? "Adding..." : "Add user"}
         </button>
       </form>
       {message && <p className="mt-2 text-xs text-fg/80">{message}</p>}

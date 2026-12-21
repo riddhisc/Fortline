@@ -51,7 +51,7 @@ export function DocumentsPage() {
     <div className="mt-4 rounded-xl border border-ink/10 bg-surface p-4">
       <div className="flex flex-wrap items-center gap-3">
         <input type="file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg" onChange={(event) => setFile(event.target.files?.[0] || null)} aria-label="Document file" />
-        <button className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={!file || upload.isPending} onClick={() => upload.mutate()}>{upload.isPending ? "Uploading…" : "Upload document"}</button>
+        <button className="rounded-md bg-indigo-600 px-3 py-2 text-sm font-semibold text-white disabled:opacity-50" disabled={!file || upload.isPending} onClick={() => upload.mutate()}>{upload.isPending ? "Uploading..." : "Upload document"}</button>
         {file && <span className="text-xs text-muted">{file.name}</span>}
       </div>
       {upload.isError && <p className="mt-2 text-sm text-danger">{(upload.error as Error).message}</p>}

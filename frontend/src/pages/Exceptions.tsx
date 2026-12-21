@@ -27,7 +27,7 @@ export function ExceptionsPage() {
   return (
     <div>
       <h1 className="text-2xl font-semibold">Exceptions</h1>
-      <p className="mt-1 text-sm text-muted">Shipment issues found by MARITERA’s rules, most severe first. Select one to see the evidence.</p>
+      <p className="mt-1 text-sm text-muted">Shipment issues found by MARITERA's rules, most severe first. Select one to see the evidence.</p>
       <div className="mt-4 flex flex-wrap gap-2">
         <select className="rounded-md border bg-surface px-2 py-1 text-sm" value={status} onChange={(event) => setStatus(event.target.value)} aria-label="Status">
           <option value="open">Open</option><option value="investigating">Investigating</option><option value="pending_info">Pending info</option><option value="resolved">Resolved</option><option value="dismissed">Dismissed</option>
@@ -40,9 +40,9 @@ export function ExceptionsPage() {
         </select>
         <input className="rounded-md border bg-surface px-2 py-1 text-sm" placeholder="Rule code" value={rule} onChange={(event) => setRule(event.target.value)} aria-label="Rule code" />
         <label className="flex items-center gap-2 rounded-md border bg-surface px-2 py-1 text-sm"><input type="checkbox" checked={crossSystem} onChange={(event) => setCrossSystem(event.target.checked)} /> Cross-system</label>
-        <span className="rounded-md bg-ink/10 px-2 py-1 text-xs text-fg/80">Total: {stats.data?.total ?? "—"}</span>
+        <span className="rounded-md bg-ink/10 px-2 py-1 text-xs text-fg/80">Total: {stats.data?.total ?? "n/a"}</span>
       </div>
-      {query.isLoading && <p className="mt-6 text-sm text-muted">Loading exceptions…</p>}
+      {query.isLoading && <p className="mt-6 text-sm text-muted">Loading exceptions...</p>}
       {query.isError && <p className="mt-6 text-sm text-danger">{(query.error as Error).message}</p>}
       {query.data && rows.length === 0 && <p className="mt-6 text-sm text-muted">No open exceptions. Load demo data on Ask MARITERA, then come back.</p>}
       <div className="mt-4 grid gap-4 lg:grid-cols-[1.4fr_1fr]">
@@ -85,7 +85,7 @@ export function ExceptionsPage() {
               <pre className="mt-3 max-h-48 overflow-auto rounded-md bg-slate-950 p-3 text-xs text-slate-100">{JSON.stringify(selected.evidence, null, 2)}</pre>
               <div className="mt-3 border-t pt-3">
                 <p className="text-xs font-semibold uppercase text-muted">Timeline</p>
-                <ul className="mt-2 space-y-1 text-xs text-fg/80">{(events.data || []).map((event) => <li key={event.id}><span className="font-semibold">{event.event_type}</span> — {event.body}</li>)}</ul>
+                <ul className="mt-2 space-y-1 text-xs text-fg/80">{(events.data || []).map((event) => <li key={event.id}><span className="font-semibold">{event.event_type}</span>: {event.body}</li>)}</ul>
                 <div className="mt-2 flex gap-2"><input className="min-w-0 flex-1 rounded border px-2 py-1 text-xs" placeholder="Add comment" value={comment} onChange={(event) => setComment(event.target.value)} /><button className="rounded bg-ink/10 px-2 py-1 text-xs text-fg" disabled={!comment || addComment.isPending} onClick={() => addComment.mutate()}>Comment</button></div>
               </div>
             </>

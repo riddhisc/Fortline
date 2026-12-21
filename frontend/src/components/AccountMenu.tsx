@@ -52,7 +52,7 @@ export function AccountMenu() {
               </button>
             </>
           ) : (
-            <p className="text-xs text-muted">{me.isError ? "Could not load your account." : "Loading…"}</p>
+            <p className="text-xs text-muted">{me.isError ? "Could not load your account." : "Loading..."}</p>
           )}
         </div>
       )}

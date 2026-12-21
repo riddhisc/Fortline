@@ -84,7 +84,7 @@ export function ImplementationPage() {
         <input type="file" accept=".csv,text/csv" aria-label="Customer CSV" onChange={(event) => onFile(event.target.files?.[0] || null)} />
         <span className="mt-2 block">Step 1: upload a customer shipment CSV.</span>
       </label>
-      {busy && <p className="mt-3 text-sm text-muted">Working…</p>}
+      {busy && <p className="mt-3 text-sm text-muted">Working...</p>}
       {error && <p className="mt-3 text-sm text-danger">{error}</p>}
       {preview && (
         <div className="mt-4 rounded-xl border border-ink/10 bg-surface p-4">

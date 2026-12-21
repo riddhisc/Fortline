@@ -133,7 +133,8 @@ html[data-theme="dark"] .maritera-logo-ondark { display: block; }
 .fortline-terminal b { color: rgb(var(--accent)); font-weight: 500; }
 .signal-card { border: 1px solid rgb(var(--ink) / .1); border-radius: 18px; background: var(--card-bg); box-shadow: var(--card-shadow); }
 .signal-card:hover { border-color: rgb(var(--accent) / .35); }
-.signal-grid { background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size: 26px 26px; --fg: 255 255 255; --muted: 167 243 224; --ink: 255 255 255; }
+.signal-grid { background-image: linear-gradient(var(--grid-line) 1px, transparent 1px), linear-gradient(90deg, var(--grid-line) 1px, transparent 1px); background-size: 26px 26px; }
+html[data-theme="dark"] .signal-grid { --fg: 255 255 255; --muted: 167 243 224; --ink: 255 255 255; }
 .fortline-light { color: rgb(var(--fg)); }
 .fortline-muted { color: rgb(var(--muted)); }
 .route-visual { overflow: hidden; }

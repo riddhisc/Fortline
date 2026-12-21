@@ -82,7 +82,7 @@ export function App() {
           ))}
         </nav>
         <div className="mt-auto rounded-2xl border border-ink/10 bg-surface p-4">
-          <div className="flex items-center gap-2 text-xs font-semibold text-fg"><span className={`status-dot${health.isSuccess ? "" : " is-starting"}`} /> {health.isSuccess ? "System online" : "Starting up…"}</div>
+          <div className="flex items-center gap-2 text-xs font-semibold text-fg"><span className={`status-dot${health.isSuccess ? "" : " is-starting"}`} /> {health.isSuccess ? "System online" : "Starting up..."}</div>
           <p className="mt-2 text-xs leading-5 text-muted">{health.isSuccess ? "Your workspace is watching shipments, documents, and carrier signals." : "Waking the server. This can take up to a minute."}</p>
           <NavLink to="/integrations" className="mt-3 flex items-center gap-1 text-xs font-semibold text-accent">Integration health <ArrowUpRight size={13} /></NavLink>
         </div>
@@ -100,9 +100,6 @@ export function App() {
           <div className="flex items-center gap-3"><span className="hidden rounded-full border border-accent/25 bg-accent/10 px-2.5 py-1 text-[10px] font-semibold uppercase tracking-wider text-accent sm:inline-flex">Demo data</span>{themeToggle}<button type="button" onClick={logout} className="theme-toggle" title="Sign out">Sign out</button><AccountMenu /></div>
         </header>
         <main className="fortline-main p-4 md:p-8">
-          {health.isLoading && (
-            <p className="mb-4 rounded-md bg-warn/10 px-3 py-2 text-sm text-warn">Waking the server. This can take about 30 seconds.</p>
-          )}
           {health.isError && (
             <div
               role="status"
@@ -110,18 +107,14 @@ export function App() {
               className="mb-4 flex flex-col gap-3 rounded-xl border border-warn/30 bg-warn/10 p-4 text-sm text-warn md:flex-row md:items-center md:justify-between"
             >
               <div>
-                <p className="font-semibold text-fg">{import.meta.env.DEV ? "MARITERA API is offline" : "Waking up the MARITERA server…"}</p>
+                <p className="font-semibold text-fg">{import.meta.env.DEV ? "MARITERA API is offline" : "Reconnecting to MARITERA..."}</p>
                 {import.meta.env.DEV ? (
                   <p className="mt-1 text-xs text-warn/90">
                     The web app cannot reach <code className="rounded bg-ink/10 px-1 py-0.5">/health</code>. Start the local stack with{" "}
                     <code className="rounded bg-ink/10 px-1.5 py-0.5">scripts/dev.ps1</code> (Windows) or{" "}
                     <code className="rounded bg-ink/10 px-1.5 py-0.5">./scripts/dev.sh</code> (Linux/macOS). Retrying automatically every 4s.
                   </p>
-                ) : (
-                  <p className="mt-1 text-xs text-warn/90">
-                    The server sleeps when it has been idle and is starting now. This usually takes under a minute, and this page keeps retrying by itself every 4 seconds.
-                  </p>
-                )}
+                ) : null}
               </div>
               <button
                 type="button"

@@ -11,11 +11,23 @@ from uuid import UUID
 
 from sqlalchemy import select
 
+from app.core.config import get_settings
 from app.models.entities import PortlineJob, Shipment, User
 
 
+def _is_demo_visitor(user: User) -> bool:
+    """The shared public-demo account on a synthetic-data demo server (never true in production)."""
+    settings = get_settings()
+    return bool(settings.demo_mode and settings.demo_login_enabled
+                and user.email.strip().lower() == settings.demo_login_email.strip().lower())
+
+
 def is_scoped(user: User) -> bool:
-    return user.role not in {"admin", "analyst"}
+    if user.role in {"admin", "analyst"}:
+        return False
+    # The demo visitor is read-only (a viewer) but the demo data is shared sample data with no owner,
+    # so assignment scoping would show them an empty workspace.
+    return not _is_demo_visitor(user)
 
 
 def visible_shipment_ids(user: User):

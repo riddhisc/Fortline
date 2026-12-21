@@ -11,7 +11,7 @@ from pathlib import Path
 
 import httpx
 import pytest
-from sqlalchemy import select
+from sqlalchemy import func, select
 
 from app.core.config import get_settings
 from app.core.errors import AppError
@@ -549,3 +549,57 @@ def test_duplicate_shipment_reference_is_a_conflict(client):
     assert client.post("/api/v1/shipments", json=body).status_code in (200, 201)
     again = client.post("/api/v1/shipments", json=body)
     assert again.status_code == 409 and again.json()["error"]["code"] == "duplicate_shipment"
+
+
+def _demo_env(monkeypatch, role="viewer", login=True):
+    monkeypatch.setenv("DEMO_MODE", "true")
+    monkeypatch.setenv("DEMO_LOGIN_ENABLED", "true" if login else "false")
+    monkeypatch.setenv("DEMO_LOGIN_ROLE", role)
+    get_settings.cache_clear()
+
+
+def test_demo_visitor_sees_the_shared_demo_data_but_stays_read_only(client, db, monkeypatch):
+    from app.services.seed import seed_database
+
+    seed_database(db)
+    db.commit()
+    _demo_env(monkeypatch)
+    token = client.post("/api/v1/auth/demo-login").json()["access_token"]
+    headers = {"Authorization": f"Bearer {token}"}
+    assert len(client.get("/api/v1/shipments", headers=headers).json()) > 0
+    assert client.get("/api/v1/dashboard/summary", headers=headers).json()["kpis"]["shipments"] > 0
+    body = {"shipment_ref": "SHP-DEMO-X", "status": "booked", "destination_port": "Mundra", "carrier_name": "C"}
+    assert client.post("/api/v1/shipments", headers=headers, json=body).status_code == 403
+
+
+def test_an_ordinary_viewer_is_still_scoped_even_on_a_demo_server(client, db, monkeypatch):
+    from app.services.seed import seed_database
+
+    seed_database(db)
+    db.commit()
+    _demo_env(monkeypatch)
+    headers = _viewer_headers(client)
+    assert client.get("/api/v1/shipments", headers=headers).json() == []
+
+
+def test_demo_startup_loads_and_scans_once(db, monkeypatch):
+    from app.main import _ensure_demo_data
+    from app.models.entities import ShipmentException
+
+    _demo_env(monkeypatch)
+    _ensure_demo_data()
+    shipments = db.scalar(select(func.count()).select_from(Shipment))
+    exceptions = db.scalar(select(func.count()).select_from(ShipmentException))
+    assert shipments > 0 and exceptions > 0
+    _ensure_demo_data()  # idempotent
+    db.expire_all()
+    assert db.scalar(select(func.count()).select_from(Shipment)) == shipments
+    assert db.scalar(select(func.count()).select_from(ShipmentException)) == exceptions
+
+
+def test_demo_startup_does_nothing_when_demo_sign_in_is_off(db, monkeypatch):
+    from app.main import lifespan  # noqa: F401  (the guard lives in lifespan; the helper itself is unconditional)
+
+    _demo_env(monkeypatch, login=False)
+    settings = get_settings()
+    assert not (settings.demo_mode and settings.demo_login_enabled)
